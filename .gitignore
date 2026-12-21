@@ -1,0 +1,15 @@
+# Output di compilazione
+bin/
+obj/
+publish/
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
