@@ -1,13 +1,13 @@
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using MonKey.Spike.Input;
+using MonKey.Spike.Keyboard;
 using MonKey.Spike.Native;
 using static MonKey.Spike.Native.Win32;
 
@@ -26,9 +26,8 @@ internal sealed class KeyboardWindow : Window
     private SubclassProc? subclassProc;   // tenuto in un campo: il GC non deve raccoglierlo
     private readonly CursorOverlay overlay = new();
     private readonly VirtualCursor cursor;
+    private readonly KeyboardController keys;
     private PixelRect appScreen;          // lo schermo delle applicazioni (non quello della tastiera)
-
-    private const int ArrowStep = 40;     // pixel fisici per pressione di ← / →
 
     public KeyboardWindow(int? screenIndex)
     {
@@ -39,6 +38,7 @@ internal sealed class KeyboardWindow : Window
         Background = new SolidColorBrush(Color.FromRgb(0x18, 0x1B, 0x22));
 
         cursor = new VirtualCursor(() => hwnd, overlay.MoveTo);
+        keys = new KeyboardController(injector, new KeyboardState());
         PlaceOnScreen(screenIndex);
         Content = BuildLayout();
 
@@ -61,7 +61,8 @@ internal sealed class KeyboardWindow : Window
         Closed += (_, _) => overlay.Close();
         statusTimer.Tick += (_, _) =>
             status.Text = $"{ForegroundInfo.Describe(hwnd)}   |   Mouse dal tocco: {promotedMouseMessages}"
-                        + $"   |   Virtuale: {cursor.Position.X},{cursor.Position.Y}";
+                        + $"   |   Virtuale: {cursor.Position.X},{cursor.Position.Y}"
+                        + $"   |   Modificatori: {keys.State.DescribeModifiers()}";
     }
 
     private int promotedMouseMessages;   // diagnostica: deve restare a 0
@@ -114,72 +115,36 @@ internal sealed class KeyboardWindow : Window
 
     private Control BuildLayout()
     {
-        // Riga di stato in alto, poi tasti (2/3) e touchpad (1/3).
-        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(16) };
+        // Riga di stato in alto, sotto la tastiera a tutto schermo oppure il touchpad.
+        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(12) };
 
-        var exit = new Button { Content = "Chiudi", FontSize = 16, Focusable = false, Margin = new Thickness(16, 0, 0, 0) };
-        exit.Click += (_, _) => Close();
-        var statusBar = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-        DockPanel.SetDock(exit, Dock.Right);
-        statusBar.Children.Add(exit);
-        statusBar.Children.Add(status);
-        root.Children.Add(statusBar);
-
-        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("2*,1*") };
+        var keyboard = new KeyboardView(keys);
+        var touchpad = new TouchpadArea(injector, cursor) { Margin = new Thickness(6), IsVisible = false };
+        var body = new Panel();
+        body.Children.Add(keyboard);
+        body.Children.Add(touchpad);
         Grid.SetRow(body, 1);
         root.Children.Add(body);
 
-        var keys = new Grid { RowDefinitions = new RowDefinitions("*,*,*,*") };
-        body.Children.Add(keys);
-        AddRow(keys, 0,
-            ("A", () => injector.SendText("a")),
-            ("B", () => injector.SendText("b")),
-            ("C", () => injector.SendText("c")),
-            ("È", () => injector.SendText("è")),
-            ("@", () => injector.SendText("@")));
-        AddRow(keys, 1,
-            ("Spazio", () => injector.SendChord(Vk.Space)),
-            ("⌫", () => injector.SendChord(Vk.Back)),
-            ("Invio", () => injector.SendChord(Vk.Enter)));
-        AddRow(keys, 2,
-            // Per ora ← e → muovono il cursore virtuale, non inviano le frecce all'applicazione.
-            ("←", () => cursor.MoveBy(-ArrowStep, 0)),
-            ("→", () => cursor.MoveBy(ArrowStep, 0)),
-            ("Ctrl+Z", () => injector.SendChord(Vk.Control, Vk.Z)),
-            ("Ctrl+C", () => injector.SendChord(Vk.Control, Vk.C)),
-            ("Ctrl+V", () => injector.SendChord(Vk.Control, Vk.V)));
-        AddRow(keys, 3,
-            ("Alt+Tab", () => injector.SendChord(Vk.Alt, Vk.Tab)),
-            ("Win", () => injector.SendChord(Vk.LWin)),
-            ("Esc", () => injector.SendChord(Vk.Escape)));
+        // Pulsante che alterna tastiera e touchpad (il mockup usa tutto lo schermo per i tasti).
+        var toggle = new Button { Content = "Touchpad", FontSize = 16, Focusable = false, Margin = new Thickness(16, 0, 0, 0) };
+        toggle.Click += (_, _) =>
+        {
+            touchpad.IsVisible = !touchpad.IsVisible;
+            keyboard.IsVisible = !touchpad.IsVisible;
+            toggle.Content = touchpad.IsVisible ? "Tastiera" : "Touchpad";
+        };
+        var exit = new Button { Content = "Chiudi", FontSize = 16, Focusable = false, Margin = new Thickness(16, 0, 0, 0) };
+        exit.Click += (_, _) => Close();
 
-        var touchpad = new TouchpadArea(injector, cursor) { Margin = new Thickness(16, 8, 0, 8) };
-        Grid.SetColumn(touchpad, 1);
-        body.Children.Add(touchpad);
+        var statusBar = new DockPanel { Margin = new Thickness(6, 0, 6, 6) };
+        DockPanel.SetDock(exit, Dock.Right);
+        DockPanel.SetDock(toggle, Dock.Right);
+        statusBar.Children.Add(exit);
+        statusBar.Children.Add(toggle);
+        statusBar.Children.Add(status);
+        root.Children.Add(statusBar);
 
         return root;
-    }
-
-    private void AddRow(Grid keys, int row, params (string Label, Action Press)[] items)
-    {
-        var line = new UniformGrid { Rows = 1 };
-        Grid.SetRow(line, row);
-        foreach (var (label, press) in items)
-        {
-            var button = new Button
-            {
-                Content = label,
-                FontSize = 44,
-                Focusable = false,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Center,
-                VerticalContentAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(8),
-            };
-            button.Click += (_, _) => press();
-            line.Children.Add(button);
-        }
-        keys.Children.Add(line);
     }
 }
