@@ -10,11 +10,20 @@ namespace MonKey.Spike.Keyboard;
 internal sealed class KeyboardController
 {
     private readonly WindowsInputInjector injector;
+    private readonly VirtualCursor cursor;
 
-    public KeyboardController(WindowsInputInjector injector, KeyboardState state)
+    public KeyboardController(WindowsInputInjector injector, VirtualCursor cursor, KeyboardState state)
     {
         this.injector = injector;
+        this.cursor = cursor;
         State = state;
+    }
+
+    /// <summary>Clic del mouse sulla punta del cursore virtuale (tasti della colonna del touchpad).</summary>
+    public void MouseClick(bool right)
+    {
+        cursor.Apply();
+        injector.Click(right);
     }
 
     public KeyboardState State { get; }
@@ -66,9 +75,12 @@ internal sealed class KeyboardController
         if (State.Cycle(m) != ModifierState.Off) State.ShowPage(KeyboardPage.Letters);
     }
 
-    /// <summary>Tasto ⇄: lettere -> funzioni; da funzioni o simboli si torna alle lettere.</summary>
+    /// <summary>Tocco su ⇄: lettere -> funzioni; da funzioni, simboli o touchpad si torna alle lettere.</summary>
     public void Toggle() =>
         State.ShowPage(State.Page == KeyboardPage.Letters ? KeyboardPage.Functions : KeyboardPage.Letters);
+
+    /// <summary>Pressione prolungata su ⇄: touchpad sulle prime sette colonne.</summary>
+    public void ShowTouchpad() => State.ShowPage(KeyboardPage.Touchpad);
 
     public void OpenSymbols() => State.ShowPage(KeyboardPage.Symbols);
 

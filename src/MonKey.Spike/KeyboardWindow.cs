@@ -38,7 +38,7 @@ internal sealed class KeyboardWindow : Window
         Background = new SolidColorBrush(Color.FromRgb(0x18, 0x1B, 0x22));
 
         cursor = new VirtualCursor(() => hwnd, overlay.MoveTo);
-        keys = new KeyboardController(injector, new KeyboardState());
+        keys = new KeyboardController(injector, cursor, new KeyboardState());
         PlaceOnScreen(screenIndex);
         Content = BuildLayout();
 
@@ -115,33 +115,21 @@ internal sealed class KeyboardWindow : Window
 
     private Control BuildLayout()
     {
-        // Riga di stato in alto, sotto la tastiera a tutto schermo oppure il touchpad.
+        // Riga di stato in alto, sotto la tastiera a tutto schermo.
+        // Il touchpad lo mostra la tastiera stessa (pressione prolungata su ⇄).
         var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(12) };
 
-        var keyboard = new KeyboardView(keys);
-        var touchpad = new TouchpadArea(injector, cursor) { Margin = new Thickness(6), IsVisible = false };
-        var body = new Panel();
-        body.Children.Add(keyboard);
-        body.Children.Add(touchpad);
-        Grid.SetRow(body, 1);
-        root.Children.Add(body);
+        var touchpad = new TouchpadArea(injector, cursor);
+        var keyboard = new KeyboardView(keys, touchpad);
+        Grid.SetRow(keyboard, 1);
+        root.Children.Add(keyboard);
 
-        // Pulsante che alterna tastiera e touchpad (il mockup usa tutto lo schermo per i tasti).
-        var toggle = new Button { Content = "Touchpad", FontSize = 16, Focusable = false, Margin = new Thickness(16, 0, 0, 0) };
-        toggle.Click += (_, _) =>
-        {
-            touchpad.IsVisible = !touchpad.IsVisible;
-            keyboard.IsVisible = !touchpad.IsVisible;
-            toggle.Content = touchpad.IsVisible ? "Tastiera" : "Touchpad";
-        };
         var exit = new Button { Content = "Chiudi", FontSize = 16, Focusable = false, Margin = new Thickness(16, 0, 0, 0) };
         exit.Click += (_, _) => Close();
 
         var statusBar = new DockPanel { Margin = new Thickness(6, 0, 6, 6) };
         DockPanel.SetDock(exit, Dock.Right);
-        DockPanel.SetDock(toggle, Dock.Right);
         statusBar.Children.Add(exit);
-        statusBar.Children.Add(toggle);
         statusBar.Children.Add(status);
         root.Children.Add(statusBar);
 

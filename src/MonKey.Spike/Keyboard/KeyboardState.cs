@@ -1,6 +1,6 @@
 namespace MonKey.Spike.Keyboard;
 
-internal enum KeyboardPage { Letters, Functions, Symbols }
+internal enum KeyboardPage { Letters, Functions, Symbols, Touchpad }
 
 internal enum Modifier { Caps, Ctrl, Alt, AltGr }
 

@@ -64,11 +64,11 @@ Differenze di Avalonia 12 già incontrate:
 | File | Responsabilità |
 |---|---|
 | `Program.cs` | Avvio Avalonia, `App`, argomento opzionale con l'indice dello schermo |
-| `KeyboardWindow.cs` | Finestra principale: a tutto schermo sul monitor touch, mai attiva; riga di stato (diagnostica, pulsanti Touchpad/Tastiera e Chiudi); contiene tastiera e touchpad |
+| `KeyboardWindow.cs` | Finestra principale: a tutto schermo sul monitor touch, mai attiva; riga di stato (diagnostica e pulsante Chiudi); crea touchpad e tastiera |
 | `Keyboard/KeyboardState.cs` | Stato: pagina visibile, variante Symbol, modificatori (`Off`/`Once`/`Locked`), Fn; evento `Changed` |
-| `Keyboard/KeyboardController.cs` | Cosa fa ogni tasto: applica i modificatori, invia, aggiorna lo stato |
+| `Keyboard/KeyboardController.cs` | Cosa fa ogni tasto: applica i modificatori, invia, aggiorna lo stato; clic del mouse sulla punta del cursore virtuale |
 | `Keyboard/KeyboardLayouts.cs` | Le pagine come elenchi dichiarativi di `KeyDef` (riga, colonna, larghezza, etichetta, azione, stile). **Per spostare un tasto si cambia qui** |
-| `Keyboard/KeyboardView.cs` | Griglia 8 × 4 che ridisegna la pagina a ogni cambio di stato (dopo il click, via `Dispatcher.Post`) |
+| `Keyboard/KeyboardView.cs` | Griglia 8 × 4 che ridisegna la pagina a ogni cambio di stato (dopo il click, via `Dispatcher.Post`); nella pagina touchpad mette il touchpad sulle colonne 1–7. Segue il dito: evidenziazione, scivolamento, digitazione al rilascio, pressione prolungata con riempimento |
 | `TouchpadArea.cs` | Area touchpad: 1 dito sposta, tocco = clic, 2 dita scorrono, tocco a 2 dita = clic destro. Ignora il mouse |
 | `CursorOverlay.cs` | Il cursore virtuale disegnato: freccia arancione in una finestrella trasparente, topmost, trasparente ai clic |
 | `Input/VirtualCursor.cs` | Posizione del cursore virtuale, sempre fuori dallo schermo della tastiera |
@@ -95,27 +95,36 @@ Differenze di Avalonia 12 già incontrate:
    - su `EVENT_SYSTEM_FOREGROUND` / `EVENT_SYSTEM_MENUPOPUPSTART` (`SetWinEventHook`);
    - ogni 250 ms.
 5. **Testo come Unicode, scorciatoie come tasti virtuali.** Lettere, accentate, simboli ed emoticon partono con `KEYEVENTF_UNICODE`, indipendenti dal layout. Le combinazioni (Ctrl+C, frecce, F1–F9, ...) partono come tasti virtuali, con il flag esteso dove serve.
-6. **Limite noto: UIPI.** Un processo normale non può inviare input alle app avviate come amministratore, né salire sopra il menu Start e altre interfacce di sistema. La soluzione è `uiAccess=true` nel manifest, con l'eseguibile firmato e installato in Program Files: da affrontare nel passaggio dal prototipo all'app vera. Le schermate UAC e di login restano comunque irraggiungibili.
+6. **I tasti partono al rilascio e si corregge scivolando.** Chi ha difficoltà motorie spesso appoggia la mano nel punto sbagliato. Per questo i tasti non sono `Button`: il dito lo segue `KeyboardView`, che cattura il puntatore e fa così:
+   - alla pressione evidenzia il tasto sotto il dito, e l'evidenziazione lo segue mentre scivola;
+   - al rilascio parte il tasto evidenziato;
+   - negli spazi fra i tasti resta evidenziato l'ultimo;
+   - se il dito esce dalla tastiera, l'evidenziazione si spegne e non parte niente (annullamento);
+   - si segue un dito alla volta;
+   - dopo una pressione prolungata il dito viene ignorato fino al rilascio, così non "tocca" il tasto che la nuova pagina gli mette sotto.
+7. **Limite noto: UIPI.** Un processo normale non può inviare input alle app avviate come amministratore, né salire sopra il menu Start e altre interfacce di sistema. La soluzione è `uiAccess=true` nel manifest, con l'eseguibile firmato e installato in Program Files: da affrontare nel passaggio dal prototipo all'app vera. Le schermate UAC e di login restano comunque irraggiungibili.
 
 ## Layout della tastiera
 
 La griglia è di **8 colonne × 4 file** a tutto schermo. Il tasto **⇄** sta sempre in fondo a destra:
 
-- dalle lettere apre le funzioni;
-- dalle funzioni e dai simboli riporta alle lettere.
+- **tocco**: dalle lettere apre le funzioni; dalle funzioni, dai simboli e dal touchpad riporta alle lettere;
+- **pressione prolungata** (500 ms, il tasto si riempie dal basso mentre lo tieni): apre il touchpad. Staccando prima vale come tocco.
 
 **Pagina 1, lettere**:
 
 - alfabeto in ordine A–Z, 8 per fila (i tasti sono circa 44 × 49 mm su un 16");
-- ultima fila: `Y Z ⌫ spazio(2) ↵(2) ⇄`;
+- ultima fila: `Y Z Del ␣(2) ⌫ ↵ ⇄`;
 - le lettere sono minuscole e diventano maiuscole sui tasti quando Caps è attivo.
+
+**Touchpad** (pressione prolungata su ⇄): occupa le colonne 1–7. Ultima colonna, dall'alto: `Right click`, `Left click`, un posto **libero apposta** che separa i clic da ⇄, poi ⇄. I clic partono sulla punta del cursore virtuale.
 
 **Pagina 2, funzioni** (tasti doppi, 4 per fila):
 
 ```
 Caps   | Tab    | Symbol | Ctrl
-Alt    | Alt Gr | Fn     | Canc
-Stamp  | ↑      | Esc    | Win
+Alt    | Alt Gr | Fn     | Del
+PrtSc  | ↑      | Esc    | Win
 ←      | ↓      | →      | ⇄
 ```
 
@@ -125,7 +134,7 @@ Stamp  | ↑      | Esc    | Win
   - terzo tocco: spenti.
 - Caps vale come Shift nelle combinazioni (Caps + freccia seleziona).
 - Alt Gr si invia come Alt destro (`VK_RMENU`).
-- **Fn** sostituisce le prime nove posizioni con F1–F9, ed Esc diventa "Annulla Fn".
+- **Fn** sostituisce le prime nove posizioni con F1–F9, ed Esc diventa "Exit Fn".
 
 **Pagina 3, Symbol**, in 4 varianti scelte col tasto in alto a destra (`1/4` … `4/4`):
 
@@ -134,15 +143,14 @@ Stamp  | ↑      | Esc    | Win
   - 2/4 trattini, barre, parentesi e operatori;
   - 3/4 ``$ £ ° § | ~ ^ ` ç``, con **7 posti lasciati liberi apposta**;
 - colonne 5–7: tastierino telefonico fisso, `123 / 456 / 789 / *0#`;
-- colonna 8, fissa: variante, ⌫, spazio, ⇄;
+- colonna 8, fissa: variante, ⌫, ␣, ⇄;
 - 4/4: 28 emoticon sulle colonne 1–7, senza tastierino;
 - la pagina resta aperta finché non si tocca ⇄.
-
-Accesso al touchpad: pulsante "Touchpad" nella riga di stato, che lo apre a tutto schermo; lo stesso pulsante, che diventa "Tastiera", riporta ai tasti.
 
 ## Convenzioni
 
 - **UI, commenti e documentazione in italiano**; nomi di tipi, metodi e variabili in inglese (PascalCase per tipi e membri pubblici, camelCase per locali e campi privati).
+- **Etichette dei tasti: terminologia inglese** (`Del`, `PrtSc`, `Exit Fn`, ...) e simboli dove esistono (`␣` per lo spazio, `⌫`, `↵`, `⇄`), mai parole italiane come "spazio".
 - Un file per responsabilità: la finestra orchestra, `Keyboard/` contiene stato, azioni, layout e vista, `Input/` e `Native/` contengono la parte di sistema operativo. **Niente Win32 dentro i layout o la vista.**
 - Le costanti di comportamento (guadagno del touchpad, soglie del tocco, dimensioni dei caratteri) stanno in cima al file che le usa, con un commento.
 - File in UTF-8; in repository fine riga normalizzata da `.gitattributes`.
@@ -152,7 +160,9 @@ Accesso al touchpad: pulsante "Touchpad" nella riga di stato, che lo apre a tutt
 - Prove al tocco della versione a tre pagine:
   - emoticon disegnate a colori sui tasti e arrivo in Word, nel browser e in WhatsApp;
   - Alt Gr + E = € sul layout italiano;
-  - comportamento di Stamp.
-- Rischio d'uso: cancella e Invio sono vicini. Se gli errori sono frequenti si valutano un distacco o una pressione prolungata su Invio.
+  - comportamento di PrtSc;
+  - durata della pressione prolungata su ⇄ (500 ms) e leggibilità del riempimento;
+  - digitazione al rilascio con correzione scivolando: visibilità dell'evidenziazione e comodità dell'annullamento uscendo dalla tastiera.
+- Rischio d'uso: ⌫ e ↵ sono adiacenti e ↵ è largo una lettera. Se gli errori sono frequenti si valutano un distacco o una pressione prolungata su Invio.
 - Passaggio all'app vera: `uiAccess`, firma, installazione, avvio automatico.
 - Porting macOS: implementazioni di invio input e di finestra non attivante dietro interfacce comuni.

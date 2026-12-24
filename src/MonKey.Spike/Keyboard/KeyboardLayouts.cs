@@ -2,15 +2,19 @@ using MonKey.Spike.Input;
 
 namespace MonKey.Spike.Keyboard;
 
-internal enum KeyStyle { Normal, Keypad, Toggle, ModifierOnce, ModifierLocked, Label }
-
-/// <summary>Un tasto sulla griglia 8 x 4: posizione, larghezza in colonne, etichetta e azione.</summary>
-internal sealed record KeyDef(int Row, int Column, int Span, string Label, double FontSize, Action Press,
-    KeyStyle Style = KeyStyle.Normal);
+internal enum KeyStyle { Normal, Keypad, Toggle, ModifierOnce, ModifierLocked }
 
 /// <summary>
-/// Le tre pagine della tastiera, descritte come elenco di tasti. Griglia di 8 colonne x 4 file;
-/// il tasto ⇄ sta sempre in fondo a destra.
+/// Un tasto sulla griglia 8 x 4: posizione, larghezza in colonne, etichetta e azione.
+/// <see cref="LongPress"/>, se presente, scatta tenendo premuto il tasto (e il tocco breve non parte).
+/// </summary>
+internal sealed record KeyDef(int Row, int Column, int Span, string Label, double FontSize, Action Press,
+    KeyStyle Style = KeyStyle.Normal, Action? LongPress = null);
+
+/// <summary>
+/// Le pagine della tastiera, descritte come elenco di tasti. Griglia di 8 colonne x 4 file;
+/// il tasto ⇄ sta sempre in fondo a destra: tocco = pagina successiva, pressione prolungata = touchpad.
+/// Le etichette dei tasti usano la terminologia inglese (Del, PrtSc, ...).
 /// </summary>
 internal static class KeyboardLayouts
 {
@@ -18,18 +22,23 @@ internal static class KeyboardLayouts
     private const double FunctionSize = 40;
     private const double SymbolSize = 64;
     private const double EmojiSize = 56;
-    private const double SmallLabelSize = 32;
-
+    private const double ClickLabelSize = 32;
     private const string Backspace = "⌫";
     private const string Enter = "↵";
+    private const string Space = "␣";
     private const string Switch = "⇄";
 
     public static IEnumerable<KeyDef> For(KeyboardController c) => c.State.Page switch
     {
         KeyboardPage.Functions => Functions(c),
         KeyboardPage.Symbols => Symbols(c),
+        KeyboardPage.Touchpad => TouchpadColumn(c),
         _ => Letters(c),
     };
+
+    /// <summary>Il tasto ⇄, uguale in tutte le pagine tranne la larghezza.</summary>
+    private static KeyDef SwitchKey(KeyboardController c, int row, int column, int span) =>
+        new(row, column, span, Switch, LetterSize, c.Toggle, KeyStyle.Toggle, c.ShowTouchpad);
 
     // --- Pagina 1: lettere ----------------------------------------------------
     private static IEnumerable<KeyDef> Letters(KeyboardController c)
@@ -41,11 +50,21 @@ internal static class KeyboardLayouts
             var label = (caps ? char.ToUpperInvariant(lower) : lower).ToString();
             yield return new KeyDef(i / 8, i % 8, 1, label, LetterSize, () => c.Letter(lower));
         }
-        // Ultima fila: Y Z | ⌫ | spazio (2) | Invio (2) | ⇄
-        yield return new KeyDef(3, 2, 1, Backspace, LetterSize, () => c.Key(Vk.Back));
-        yield return new KeyDef(3, 3, 2, "spazio", SmallLabelSize, () => c.Key(Vk.Space), KeyStyle.Label);
-        yield return new KeyDef(3, 5, 2, Enter, LetterSize, () => c.Key(Vk.Enter));
-        yield return new KeyDef(3, 7, 1, Switch, LetterSize, c.Toggle, KeyStyle.Toggle);
+        // Ultima fila: Y Z | Del | ␣ (2) | ⌫ | ↵ | ⇄
+        yield return new KeyDef(3, 2, 1, "Del", FunctionSize, () => c.Key(Vk.Delete));
+        yield return new KeyDef(3, 3, 2, Space, LetterSize, () => c.Key(Vk.Space));
+        yield return new KeyDef(3, 5, 1, Backspace, LetterSize, () => c.Key(Vk.Back));
+        yield return new KeyDef(3, 6, 1, Enter, LetterSize, () => c.Key(Vk.Enter));
+        yield return SwitchKey(c, 3, 7, 1);
+    }
+
+    // --- Touchpad: occupa le colonne 1-7 (lo mette la vista); qui solo l'ultima colonna --
+    // Clic destro, clic sinistro, un posto libero che li separa da ⇄, poi ⇄.
+    private static IEnumerable<KeyDef> TouchpadColumn(KeyboardController c)
+    {
+        yield return new KeyDef(0, 7, 1, "Right click", ClickLabelSize, () => c.MouseClick(right: true));
+        yield return new KeyDef(1, 7, 1, "Left click", ClickLabelSize, () => c.MouseClick(right: false));
+        yield return SwitchKey(c, 3, 7, 1);
     }
 
     // --- Pagina 2: funzioni (tasti doppi, 4 per fila) -------------------------
@@ -65,8 +84,8 @@ internal static class KeyboardLayouts
                 ("Alt", () => c.TapModifier(Modifier.Alt), ModStyle(s, Modifier.Alt)),
                 ("Alt Gr", () => c.TapModifier(Modifier.AltGr), ModStyle(s, Modifier.AltGr)),
                 ("Fn", c.ToggleFn, KeyStyle.Normal),
-                ("Canc", () => c.Key(Vk.Delete), KeyStyle.Normal),
-                ("Stamp", () => c.Key(Vk.Snapshot), KeyStyle.Normal),
+                ("Del", () => c.Key(Vk.Delete), KeyStyle.Normal),
+                ("PrtSc", () => c.Key(Vk.Snapshot), KeyStyle.Normal),
             };
 
         int slot = 0;
@@ -76,15 +95,15 @@ internal static class KeyboardLayouts
             slot++;
         }
 
-        // Fila 3: [Stamp/F9] ↑ Esc Win ; fila 4: ← ↓ → ⇄  (frecce a T rovesciata)
+        // Fila 3: [PrtSc/F9] ↑ Esc Win ; fila 4: ← ↓ → ⇄  (frecce a T rovesciata)
         yield return new KeyDef(2, 2, 2, "↑", LetterSize, () => c.Key(Vk.Up));
-        yield return new KeyDef(2, 4, 2, s.FnArmed ? "Annulla Fn" : "Esc", FunctionSize,
+        yield return new KeyDef(2, 4, 2, s.FnArmed ? "Exit Fn" : "Esc", FunctionSize,
             s.FnArmed ? c.ToggleFn : () => c.Key(Vk.Escape));
         yield return new KeyDef(2, 6, 2, "Win", FunctionSize, () => c.Key(Vk.LWin));
         yield return new KeyDef(3, 0, 2, "←", LetterSize, () => c.Key(Vk.Left));
         yield return new KeyDef(3, 2, 2, "↓", LetterSize, () => c.Key(Vk.Down));
         yield return new KeyDef(3, 4, 2, "→", LetterSize, () => c.Key(Vk.Right));
-        yield return new KeyDef(3, 6, 2, Switch, LetterSize, c.Toggle, KeyStyle.Toggle);
+        yield return SwitchKey(c, 3, 6, 2);
     }
 
     private static KeyStyle ModStyle(KeyboardState s, Modifier m) => s.Get(m) switch
@@ -141,10 +160,10 @@ internal static class KeyboardLayouts
             }
         }
 
-        // Colonna fissa: variante | ⌫ | spazio | ⇄
+        // Colonna fissa: variante | ⌫ | ␣ | ⇄
         yield return new KeyDef(0, 7, 1, $"{set + 1}/{KeyboardState.SymbolSetCount}", 36, c.NextSymbolSet);
         yield return new KeyDef(1, 7, 1, Backspace, LetterSize, () => c.Key(Vk.Back));
-        yield return new KeyDef(2, 7, 1, "spazio", 24, () => c.Key(Vk.Space), KeyStyle.Label);
-        yield return new KeyDef(3, 7, 1, Switch, LetterSize, c.Toggle, KeyStyle.Toggle);
+        yield return new KeyDef(2, 7, 1, Space, LetterSize, () => c.Key(Vk.Space));
+        yield return SwitchKey(c, 3, 7, 1);
     }
 }
