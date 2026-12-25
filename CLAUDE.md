@@ -94,7 +94,7 @@ Differenze di Avalonia 12 già incontrate:
    - a ogni movimento;
    - su `EVENT_SYSTEM_FOREGROUND` / `EVENT_SYSTEM_MENUPOPUPSTART` (`SetWinEventHook`);
    - ogni 250 ms.
-5. **Testo come Unicode, scorciatoie come tasti virtuali.** Lettere, accentate, simboli ed emoticon partono con `KEYEVENTF_UNICODE`, indipendenti dal layout. Le combinazioni (Ctrl+C, frecce, F1–F9, ...) partono come tasti virtuali, con il flag esteso dove serve.
+5. **Testo come Unicode, scorciatoie come tasti virtuali.** Lettere, accentate, simboli ed emoticon partono con `KEYEVENTF_UNICODE`, indipendenti dal layout. Le combinazioni (Ctrl+C, frecce, F1–F12, ...) partono come tasti virtuali, con il flag esteso dove serve.
 6. **I tasti partono al rilascio e si corregge scivolando.** Chi ha difficoltà motorie spesso appoggia la mano nel punto sbagliato. Per questo i tasti non sono `Button`: il dito lo segue `KeyboardView`, che cattura il puntatore e fa così:
    - alla pressione evidenzia il tasto sotto il dito, e l'evidenziazione lo segue mentre scivola;
    - al rilascio parte il tasto evidenziato;
@@ -119,14 +119,18 @@ La griglia è di **8 colonne × 4 file** a tutto schermo. Il tasto **⇄** sta s
 
 **Touchpad** (pressione prolungata su ⇄): occupa le colonne 1–7. Ultima colonna, dall'alto: `Right click`, `Left click`, un posto **libero apposta** che separa i clic da ⇄, poi ⇄. I clic partono sulla punta del cursore virtuale.
 
-**Pagina 2, funzioni** (tasti doppi, 4 per fila):
+**Pagina 2, funzioni** (32 tasti singoli, come le altre pagine):
 
 ```
-Caps   | Tab    | Symbol | Ctrl
-Alt    | Alt Gr | Fn     | Del
-PrtSc  | ↑      | Esc    | Win
-←      | ↓      | →      | ⇄
+Esc  | PrtSc | Del | Fn     | 1 | 2 | 3 | Symbol
+Tab  | Win   | Alt | Alt Gr | 4 | 5 | 6 | ⌫
+Caps | Home  | ↑   | End    | 7 | 8 | 9 | ↵
+Ctrl | ←     | ↓   | →      | * | 0 | # | ⇄
 ```
+
+- colonne 1–4 disposte come su un PC: prima colonna Esc, Tab, Caps, Ctrl; frecce a T rovesciata in basso, Home ed End ai lati di ↑;
+- colonne 5–7: lo stesso tastierino della pagina Symbol, nella stessa posizione; con un modificatore attivo le cifre partono come combinazione (Ctrl, poi 1 = Ctrl+1);
+- colonna 8 fissa: Symbol, ⌫, ↵, ⇄.
 
 - **Caps, Ctrl, Alt e Alt Gr sono agganciati**, perché chi ha difficoltà motorie non può tenere premuti due tasti insieme:
   - primo tocco: attivi per il tasto successivo (blu), e la tastiera torna alle lettere;
@@ -134,7 +138,7 @@ PrtSc  | ↑      | Esc    | Win
   - terzo tocco: spenti.
 - Caps vale come Shift nelle combinazioni (Caps + freccia seleziona).
 - Alt Gr si invia come Alt destro (`VK_RMENU`).
-- **Fn** sostituisce le prime nove posizioni con F1–F9, ed Esc diventa "Exit Fn".
+- **Fn** trasforma il tastierino in F1–F12 e Home/End in PgUp/PgDn. Resta evidenziato (blu) finché è attivo; un secondo tocco lo spegne, e si spegne da solo dopo un tasto F.
 
 **Pagina 3, Symbol**, in 4 varianti scelte col tasto in alto a destra (`1/4` … `4/4`):
 
@@ -150,7 +154,7 @@ PrtSc  | ↑      | Esc    | Win
 ## Convenzioni
 
 - **UI, commenti e documentazione in italiano**; nomi di tipi, metodi e variabili in inglese (PascalCase per tipi e membri pubblici, camelCase per locali e campi privati).
-- **Etichette dei tasti: terminologia inglese** (`Del`, `PrtSc`, `Exit Fn`, ...) e simboli dove esistono (`␣` per lo spazio, `⌫`, `↵`, `⇄`), mai parole italiane come "spazio".
+- **Etichette dei tasti: terminologia inglese** (`Del`, `PrtSc`, `PgUp`, ...) e simboli dove esistono (`␣` per lo spazio, `⌫`, `↵`, `⇄`), mai parole italiane come "spazio".
 - Un file per responsabilità: la finestra orchestra, `Keyboard/` contiene stato, azioni, layout e vista, `Input/` e `Native/` contengono la parte di sistema operativo. **Niente Win32 dentro i layout o la vista.**
 - Le costanti di comportamento (guadagno del touchpad, soglie del tocco, dimensioni dei caratteri) stanno in cima al file che le usa, con un commento.
 - File in UTF-8; in repository fine riga normalizzata da `.gitattributes`.

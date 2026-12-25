@@ -88,7 +88,7 @@ internal sealed class KeyboardController
 
     public void ToggleFn() => State.SetFnArmed(!State.FnArmed);
 
-    /// <summary>Codice tasto successivo nella serie (A..Z, 0..9, F1..F9).</summary>
+    /// <summary>Codice tasto successivo nella serie (A..Z, 0..9, F1..F12).</summary>
     private static Vk Offset(Vk first, int n) => (Vk)((ushort)first + n);
 
     private void SendWithModifiers(Vk vk)

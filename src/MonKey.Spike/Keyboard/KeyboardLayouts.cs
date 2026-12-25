@@ -67,44 +67,69 @@ internal static class KeyboardLayouts
         yield return SwitchKey(c, 3, 7, 1);
     }
 
-    // --- Pagina 2: funzioni (tasti doppi, 4 per fila) -------------------------
+    // --- Pagina 2: funzioni (32 tasti singoli) --------------------------------
+    //   Esc   PrtSc Del    Fn     | 1 2 3 | Symbol
+    //   Tab   Win   Alt    Alt Gr | 4 5 6 | ⌫
+    //   Caps  Home  ↑      End    | 7 8 9 | ↵
+    //   Ctrl  ←     ↓      →      | * 0 # | ⇄
+    // Con Fn attivo il tastierino diventa F1-F12 e Home/End diventano PgUp/PgDn;
+    // Fn resta evidenziato e un secondo tocco lo spegne.
     private static IEnumerable<KeyDef> Functions(KeyboardController c)
     {
         var s = c.State;
+        var fn = s.FnArmed;
 
-        // Prime 9 posizioni (file 1-2 e inizio della 3): le funzioni, oppure F1-F9 dopo Fn.
-        IEnumerable<(string Label, Action Press, KeyStyle Style)> firstNine = s.FnArmed
-            ? Enumerable.Range(1, 9).Select(n => ($"F{n}", (Action)(() => c.FunctionKey(n)), KeyStyle.Normal))
-            : new (string, Action, KeyStyle)[]
-            {
-                ("Caps", () => c.TapModifier(Modifier.Caps), ModStyle(s, Modifier.Caps)),
-                ("Tab", () => c.Key(Vk.Tab), KeyStyle.Normal),
-                ("Symbol", c.OpenSymbols, KeyStyle.Normal),
-                ("Ctrl", () => c.TapModifier(Modifier.Ctrl), ModStyle(s, Modifier.Ctrl)),
-                ("Alt", () => c.TapModifier(Modifier.Alt), ModStyle(s, Modifier.Alt)),
-                ("Alt Gr", () => c.TapModifier(Modifier.AltGr), ModStyle(s, Modifier.AltGr)),
-                ("Fn", c.ToggleFn, KeyStyle.Normal),
-                ("Del", () => c.Key(Vk.Delete), KeyStyle.Normal),
-                ("PrtSc", () => c.Key(Vk.Snapshot), KeyStyle.Normal),
-            };
+        // Colonne 1-4: funzioni disposte come su un PC, frecce a T rovesciata in basso.
+        yield return new KeyDef(0, 0, 1, "Esc", FunctionSize, () => c.Key(Vk.Escape));
+        yield return new KeyDef(0, 1, 1, "PrtSc", FunctionSize, () => c.Key(Vk.Snapshot));
+        yield return new KeyDef(0, 2, 1, "Del", FunctionSize, () => c.Key(Vk.Delete));
+        yield return new KeyDef(0, 3, 1, "Fn", FunctionSize, c.ToggleFn,
+            fn ? KeyStyle.ModifierOnce : KeyStyle.Normal);
 
-        int slot = 0;
-        foreach (var (label, press, style) in firstNine)
+        yield return new KeyDef(1, 0, 1, "Tab", FunctionSize, () => c.Key(Vk.Tab));
+        yield return new KeyDef(1, 1, 1, "Win", FunctionSize, () => c.Key(Vk.LWin));
+        yield return Mod(c, 1, 2, "Alt", Modifier.Alt);
+        yield return Mod(c, 1, 3, "Alt Gr", Modifier.AltGr);
+
+        yield return Mod(c, 2, 0, "Caps", Modifier.Caps);
+        yield return fn
+            ? new KeyDef(2, 1, 1, "PgUp", FunctionSize, () => c.Key(Vk.PageUp))
+            : new KeyDef(2, 1, 1, "Home", FunctionSize, () => c.Key(Vk.Home));
+        yield return new KeyDef(2, 2, 1, "↑", LetterSize, () => c.Key(Vk.Up));
+        yield return fn
+            ? new KeyDef(2, 3, 1, "PgDn", FunctionSize, () => c.Key(Vk.PageDown))
+            : new KeyDef(2, 3, 1, "End", FunctionSize, () => c.Key(Vk.End));
+
+        yield return Mod(c, 3, 0, "Ctrl", Modifier.Ctrl);
+        yield return new KeyDef(3, 1, 1, "←", LetterSize, () => c.Key(Vk.Left));
+        yield return new KeyDef(3, 2, 1, "↓", LetterSize, () => c.Key(Vk.Down));
+        yield return new KeyDef(3, 3, 1, "→", LetterSize, () => c.Key(Vk.Right));
+
+        // Colonne 5-7: tastierino come nella pagina Symbol, oppure F1-F12 con Fn.
+        for (int i = 0; i < Keypad.Length; i++)
         {
-            yield return new KeyDef(slot / 4, slot % 4 * 2, 2, label, FunctionSize, press, style);
-            slot++;
+            int row = i / 3, column = 4 + i % 3;
+            if (fn)
+            {
+                int n = i + 1;
+                yield return new KeyDef(row, column, 1, $"F{n}", FunctionSize, () => c.FunctionKey(n), KeyStyle.Keypad);
+            }
+            else
+            {
+                var digit = Keypad[i];
+                yield return new KeyDef(row, column, 1, digit, SymbolSize, () => c.Text(digit), KeyStyle.Keypad);
+            }
         }
 
-        // Fila 3: [PrtSc/F9] ↑ Esc Win ; fila 4: ← ↓ → ⇄  (frecce a T rovesciata)
-        yield return new KeyDef(2, 2, 2, "↑", LetterSize, () => c.Key(Vk.Up));
-        yield return new KeyDef(2, 4, 2, s.FnArmed ? "Exit Fn" : "Esc", FunctionSize,
-            s.FnArmed ? c.ToggleFn : () => c.Key(Vk.Escape));
-        yield return new KeyDef(2, 6, 2, "Win", FunctionSize, () => c.Key(Vk.LWin));
-        yield return new KeyDef(3, 0, 2, "←", LetterSize, () => c.Key(Vk.Left));
-        yield return new KeyDef(3, 2, 2, "↓", LetterSize, () => c.Key(Vk.Down));
-        yield return new KeyDef(3, 4, 2, "→", LetterSize, () => c.Key(Vk.Right));
-        yield return SwitchKey(c, 3, 6, 2);
+        // Colonna fissa: Symbol | ⌫ | ↵ | ⇄
+        yield return new KeyDef(0, 7, 1, "Symbol", FunctionSize, c.OpenSymbols);
+        yield return new KeyDef(1, 7, 1, Backspace, LetterSize, () => c.Key(Vk.Back));
+        yield return new KeyDef(2, 7, 1, Enter, LetterSize, () => c.Key(Vk.Enter));
+        yield return SwitchKey(c, 3, 7, 1);
     }
+
+    private static KeyDef Mod(KeyboardController c, int row, int column, string label, Modifier m) =>
+        new(row, column, 1, label, FunctionSize, () => c.TapModifier(m), ModStyle(c.State, m));
 
     private static KeyStyle ModStyle(KeyboardState s, Modifier m) => s.Get(m) switch
     {
