@@ -162,6 +162,13 @@ internal sealed class KeyboardController
 
     public void ShowLetters() => State.ShowPage(KeyboardPage.Letters);
 
+    /// <summary>Simbolo dalla pagina dei simboli rapidi: si scrive e si torna alle lettere.</summary>
+    public void QuickSymbol(string symbol)
+    {
+        Text(symbol);
+        ShowLetters();
+    }
+
     public void NextSymbolSet() => State.NextSymbolSet();
 
     public void ToggleFn() => State.SetFnArmed(!State.FnArmed);

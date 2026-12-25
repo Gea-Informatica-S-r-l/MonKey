@@ -32,6 +32,7 @@ internal sealed class KeyboardWindow : Window
     };
     private readonly DispatcherTimer statusTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private IntPtr lastForeground;        // per azzerare i suggerimenti quando cambia la finestra attiva
+    private readonly SplashView splash = new();
     private IntPtr hwnd;
     private SubclassProc? subclassProc;   // tenuto in un campo: il GC non deve raccoglierlo
     private readonly CursorOverlay overlay = new();
@@ -75,6 +76,7 @@ internal sealed class KeyboardWindow : Window
             cursor.Reset(new POINT { X = appScreen.Center.X, Y = appScreen.Center.Y });
             overlay.Show();
             statusTimer.Start();
+            splash.Start();
         };
         Closed += (_, _) =>
         {
@@ -167,6 +169,12 @@ internal sealed class KeyboardWindow : Window
         statusArea.Children.Add(exit);
 
         var touchpad = new TouchpadArea(injector, cursor);
-        return new KeyboardView(keys, touchpad, statusArea) { Margin = new Thickness(6) };
+        var keyboard = new KeyboardView(keys, touchpad, statusArea) { Margin = new Thickness(6) };
+
+        // La splash sta sopra la tastiera, nella stessa finestra (non attivante), e si toglie da sola.
+        var root = new Panel();
+        root.Children.Add(keyboard);
+        root.Children.Add(splash);
+        return root;
     }
 }

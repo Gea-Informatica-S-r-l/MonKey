@@ -76,6 +76,8 @@ Differenze di Avalonia 12 già incontrate:
 | `Dictionaries/` | Un dizionario per lingua, TSV `word<TAB>count` (formato e fonti in `SOURCES.md`). `it.tsv`: 49.070 parole da FrequencyWords (OpenSubtitles 2018), CC BY-SA 4.0. Copiati accanto all'eseguibile |
 | `tools/Convert-FrequencyWords.ps1` (nella radice del repository) | Converte una lista di FrequencyWords nel formato dei dizionari: per aggiungere una lingua |
 | `Prediction/TypingBuffer.cs` | Ciò che MonKey ha scritto dall'ultimo azzeramento: parola in corso, parole precedenti della frase; apprende ogni parola finita |
+| `SplashView.cs` | Splash all'avvio, pannello sopra la tastiera nella stessa finestra (non ruba il fuoco): riquadro chiaro con angoli arrotondati, un terzo dello schermo, centrato sulla tastiera velata; dentro scritta MonKey in alto a sinistra, scimmietta al centro, logo Gea in basso a destra. 2 s, poi sfuma; un tocco la salta |
+| `Assets/` | Immagini incluse nell'eseguibile (`AvaloniaResource`): `Logo.png`, `MonKeyName.png`, `Gea.png`, ritagliate dai margini trasparenti degli originali in `img/` |
 | `TouchpadArea.cs` | Area touchpad: 1 dito sposta, tocco = clic, 2 dita scorrono, tocco a 2 dita = clic destro. Ignora il mouse |
 | `CursorOverlay.cs` | Il cursore virtuale disegnato: freccia arancione in una finestrella trasparente, topmost, trasparente ai clic |
 | `Input/VirtualCursor.cs` | Posizione del cursore virtuale, sempre fuori dallo schermo della tastiera |
@@ -144,7 +146,7 @@ La griglia è di **8 colonne × 4 file** a tutto schermo. Il tasto **⇄** sta s
 @  €  ABC  ␣(2)  ⌫  ↵  ⇄
 ```
 
-ABC sta dove nelle lettere c'è Symbol: si torna alle lettere toccando lo stesso punto (o con ⇄). Accentate, simboli rari ed emoticon restano nella pagina Symbol a 4 varianti.
+Dopo un simbolo la tastiera torna da sola alle lettere; ␣, ⌫ e ↵ invece restano sulla pagina. ABC sta dove nelle lettere c'è Symbol: si torna alle lettere toccando lo stesso punto (o con ⇄). Accentate, simboli rari ed emoticon restano nella pagina Symbol a 4 varianti.
 
 **Touchpad** (pressione prolungata su ⇄): occupa le colonne 1–7. Ultima colonna, dall'alto: `Right click`, `Left click`, un posto **libero apposta** che separa i clic da ⇄, poi ⇄. I clic partono sulla punta del cursore virtuale.
 

@@ -14,6 +14,11 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
   </ItemGroup>
 
+  <!-- Immagini della splash, incluse nell'eseguibile (avares://MonKey.Spike/Assets/...). -->
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
   <!-- Dizionari della predizione: uno per lingua, copiati accanto all'eseguibile. -->
   <ItemGroup>
     <None Include="Dictionaries\*.tsv" CopyToOutputDirectory="PreserveNewest" />

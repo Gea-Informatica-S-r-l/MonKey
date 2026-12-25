@@ -94,6 +94,7 @@ internal static class KeyboardLayouts
     // --- Simboli rapidi: i 26 più usati nei posti di a-z -------------------------
     // Una fila per tipo: punteggiatura, parentesi e trattini, operatori; @ ed € al posto di y e z.
     // Il tasto ABC sta dove nelle lettere c'è Symbol: si torna toccando lo stesso punto.
+    // Dopo un simbolo la tastiera torna da sola alle lettere (␣, ⌫ e ↵ invece restano qui).
     private static readonly string[] QuickSymbolKeys =
     {
         ".", ",", "?", "!", ":", ";", "'", "\"",
@@ -107,7 +108,7 @@ internal static class KeyboardLayouts
         for (int i = 0; i < QuickSymbolKeys.Length; i++)
         {
             var symbol = QuickSymbolKeys[i];
-            yield return new KeyDef(i / 8, i % 8, 1, symbol, LetterSize, () => c.Text(symbol));
+            yield return new KeyDef(i / 8, i % 8, 1, symbol, LetterSize, () => c.QuickSymbol(symbol));
         }
         foreach (var key in BottomRow(c, "ABC", c.ShowLetters)) yield return key;
     }
