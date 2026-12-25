@@ -14,4 +14,11 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
   </ItemGroup>
 
+  <!-- Dizionari della predizione: uno per lingua, copiati accanto all'eseguibile. -->
+  <ItemGroup>
+    <None Include="Dictionaries\*.tsv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Dictionaries\*.blocked.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Dictionaries\SOURCES.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

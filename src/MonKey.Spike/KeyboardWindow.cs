@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using MonKey.Spike.Input;
 using MonKey.Spike.Keyboard;
 using MonKey.Spike.Native;
+using MonKey.Spike.Prediction;
 using static MonKey.Spike.Native.Win32;
 
 namespace MonKey.Spike;
@@ -20,8 +21,17 @@ namespace MonKey.Spike;
 internal sealed class KeyboardWindow : Window
 {
     private readonly WindowsInputInjector injector = new();
-    private readonly TextBlock status = new() { FontSize = 18, Foreground = Brushes.LightGray, VerticalAlignment = VerticalAlignment.Center };
+    private const string PredictionLanguage = "it";   // dizionario Dictionaries/it.tsv
+    private const double StatusFontSize = 12;   // diagnostica in piccolo: serve solo nel prototipo
+    private readonly TextBlock status = new()
+    {
+        FontSize = StatusFontSize,
+        Foreground = Brushes.Gray,
+        VerticalAlignment = VerticalAlignment.Center,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+    };
     private readonly DispatcherTimer statusTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
+    private IntPtr lastForeground;        // per azzerare i suggerimenti quando cambia la finestra attiva
     private IntPtr hwnd;
     private SubclassProc? subclassProc;   // tenuto in un campo: il GC non deve raccoglierlo
     private readonly CursorOverlay overlay = new();
@@ -38,7 +48,15 @@ internal sealed class KeyboardWindow : Window
         Background = new SolidColorBrush(Color.FromRgb(0x18, 0x1B, 0x22));
 
         cursor = new VirtualCursor(() => hwnd, overlay.MoveTo);
-        keys = new KeyboardController(injector, cursor, new KeyboardState());
+        // Le parole apprese restano sul PC dell'utente, in un file di testo locale.
+        var learned = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "MonKey", "prediction.txt");
+        keys = new KeyboardController(injector, cursor, new KeyboardState(),
+            new NGramPredictor(
+                FrequencyDictionary.Load(FrequencyDictionary.PathFor(PredictionLanguage)),
+                BlockedWords.Load(BlockedWords.PathFor(PredictionLanguage)),
+                learned));
+        cursor.Applied += keys.ResetTyping;   // un clic sposta il cursore di testo
         PlaceOnScreen(screenIndex);
         Content = BuildLayout();
 
@@ -58,11 +76,25 @@ internal sealed class KeyboardWindow : Window
             overlay.Show();
             statusTimer.Start();
         };
-        Closed += (_, _) => overlay.Close();
+        Closed += (_, _) =>
+        {
+            keys.SavePrediction();
+            overlay.Close();
+        };
         statusTimer.Tick += (_, _) =>
-            status.Text = $"{ForegroundInfo.Describe(hwnd)}   |   Mouse dal tocco: {promotedMouseMessages}"
-                        + $"   |   Virtuale: {cursor.Position.X},{cursor.Position.Y}"
-                        + $"   |   Modificatori: {keys.State.DescribeModifiers()}";
+        {
+            // Cambio di finestra attiva: il testo dove si scrive è un altro, i suggerimenti ripartono.
+            var foreground = GetForegroundWindow();
+            if (foreground != lastForeground && foreground != hwnd)
+            {
+                lastForeground = foreground;
+                keys.ResetTyping();
+            }
+
+            status.Text = $"{ForegroundInfo.Describe(hwnd)}\n"
+                        + $"Mouse dal tocco: {promotedMouseMessages} · Virtuale: {cursor.Position.X},{cursor.Position.Y}\n"
+                        + $"Mod: {keys.State.DescribeModifiers()}";
+        };
     }
 
     private int promotedMouseMessages;   // diagnostica: deve restare a 0
@@ -115,24 +147,26 @@ internal sealed class KeyboardWindow : Window
 
     private Control BuildLayout()
     {
-        // Riga di stato in alto, sotto la tastiera a tutto schermo.
-        // Il touchpad lo mostra la tastiera stessa (pressione prolungata su ⇄).
-        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(12) };
-
-        var touchpad = new TouchpadArea(injector, cursor);
-        var keyboard = new KeyboardView(keys, touchpad);
-        Grid.SetRow(keyboard, 1);
-        root.Children.Add(keyboard);
-
-        var exit = new Button { Content = "Chiudi", FontSize = 16, Focusable = false, Margin = new Thickness(16, 0, 0, 0) };
+        // Tutto lo schermo è la tastiera. La barra in alto la disegna la tastiera stessa:
+        // suggerimenti sulle colonne 1-6, qui la diagnostica e Chiudi per le colonne 7-8.
+        // Il touchpad lo mostra la tastiera (pressione prolungata su ⇄).
+        var exit = new Button
+        {
+            Content = "Chiudi",
+            FontSize = 16,
+            Focusable = false,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8, 0, 0, 0),
+        };
         exit.Click += (_, _) => Close();
 
-        var statusBar = new DockPanel { Margin = new Thickness(6, 0, 6, 6) };
-        DockPanel.SetDock(exit, Dock.Right);
-        statusBar.Children.Add(exit);
-        statusBar.Children.Add(status);
-        root.Children.Add(statusBar);
+        var statusArea = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(6) };
+        Grid.SetColumn(exit, 1);
+        statusArea.Children.Add(status);
+        statusArea.Children.Add(exit);
 
-        return root;
+        var touchpad = new TouchpadArea(injector, cursor);
+        return new KeyboardView(keys, touchpad, statusArea) { Margin = new Thickness(6) };
     }
 }

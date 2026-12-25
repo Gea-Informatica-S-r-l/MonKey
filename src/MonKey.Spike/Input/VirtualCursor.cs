@@ -43,7 +43,14 @@ internal sealed class VirtualCursor
     }
 
     /// <summary>Porta il cursore di sistema sulla punta del cursore virtuale (prima di clic e rotellina).</summary>
-    public void Apply() => SetCursorPos(Position.X, Position.Y);
+    public void Apply()
+    {
+        SetCursorPos(Position.X, Position.Y);
+        Applied?.Invoke();
+    }
+
+    /// <summary>Il cursore di sistema è stato portato sulla freccia: sta per partire un clic o la rotellina.</summary>
+    public event Action? Applied;
 
     /// <summary>Ammesso = su un monitor reale e non su quello della tastiera.</summary>
     private bool IsAllowed(POINT p)

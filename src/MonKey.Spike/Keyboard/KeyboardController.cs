@@ -1,6 +1,11 @@
+using System.Globalization;
 using MonKey.Spike.Input;
+using MonKey.Spike.Prediction;
 
 namespace MonKey.Spike.Keyboard;
+
+/// <summary>Un suggerimento: la parola da mostrare (con le maiuscole giuste) e quante lettere sono già scritte.</summary>
+internal sealed record Suggestion(string Word, int TypedLength);
 
 /// <summary>
 /// Cosa fa ogni tasto: applica i modificatori attivi, invia all'applicazione e aggiorna lo stato.
@@ -9,15 +14,59 @@ namespace MonKey.Spike.Keyboard;
 /// </summary>
 internal sealed class KeyboardController
 {
+    private static readonly CultureInfo Italian = CultureInfo.GetCultureInfo("it-IT");
     private readonly WindowsInputInjector injector;
     private readonly VirtualCursor cursor;
+    private readonly IWordPredictor predictor;
 
-    public KeyboardController(WindowsInputInjector injector, VirtualCursor cursor, KeyboardState state)
+    public KeyboardController(WindowsInputInjector injector, VirtualCursor cursor, KeyboardState state, IWordPredictor predictor)
     {
         this.injector = injector;
         this.cursor = cursor;
+        this.predictor = predictor;
         State = state;
+        Typing = new TypingBuffer(predictor);
     }
+
+    /// <summary>Ciò che MonKey ha scritto dall'ultimo azzeramento: la base dei suggerimenti.</summary>
+    public TypingBuffer Typing { get; }
+
+    // --- Suggerimenti -----------------------------------------------------------
+
+    /// <summary>Fino a <paramref name="count"/> suggerimenti per la parola in corso o per la successiva.</summary>
+    public IReadOnlyList<Suggestion> Suggestions(int count)
+    {
+        if (!Typing.CanSuggest) return [];
+        var typed = Typing.CurrentWord;
+        return predictor.Suggest(Typing.PreviousWords, typed, count)
+            .Select(w => new Suggestion(typed + MatchCase(w, typed)[typed.Length..], typed.Length))
+            .ToList();
+    }
+
+    /// <summary>Completa la parola con il suggerimento e aggiunge uno spazio. I modificatori non contano.</summary>
+    public void AcceptSuggestion(Suggestion s)
+    {
+        var rest = s.Word[s.TypedLength..] + " ";
+        injector.SendText(rest);
+        Typing.Type(rest);
+        State.ConsumeOnce();   // vale come un tasto: Caps "una volta" non resta acceso per la parola dopo
+    }
+
+    /// <summary>Le maiuscole del suggerimento seguono quelle digitate (o Caps, a inizio parola).</summary>
+    private string MatchCase(string word, string typed)
+    {
+        bool allCaps = typed.Length >= 2 ? typed.All(char.IsUpper) : State.Get(Modifier.Caps) == ModifierState.Locked;
+        bool firstCap = typed.Length >= 1 ? char.IsUpper(typed[0]) : IsCaps;
+        if (allCaps) return word.ToUpper(Italian);
+        if (firstCap) return char.ToUpper(word[0], Italian) + word[1..];
+        return word;
+    }
+
+    /// <summary>Il cursore di testo potrebbe essersi spostato (clic, cambio di finestra): i suggerimenti ripartono.</summary>
+    public void ResetTyping() => Typing.Reset();
+
+    /// <summary>Salva le parole apprese (alla chiusura).</summary>
+    public void SavePrediction() => predictor.Save();
 
     /// <summary>Clic del mouse sulla punta del cursore virtuale (tasti della colonna del touchpad).</summary>
     public void MouseClick(bool right)
@@ -36,8 +85,17 @@ internal sealed class KeyboardController
     /// <summary>Lettera a-z: testo (maiuscolo con Caps) oppure combinazione se c'è Ctrl/Alt/Alt Gr.</summary>
     public void Letter(char lower)
     {
-        if (IsChord) SendWithModifiers(Offset(Vk.A, lower - 'a'));
-        else injector.SendText((IsCaps ? char.ToUpperInvariant(lower) : lower).ToString());
+        if (IsChord)
+        {
+            SendWithModifiers(Offset(Vk.A, lower - 'a'));   // Ctrl+V, Ctrl+Z, ... cambiano il testo
+            Typing.Reset();
+        }
+        else
+        {
+            var text = (IsCaps ? char.ToUpperInvariant(lower) : lower).ToString();
+            injector.SendText(text);
+            Typing.Type(text);
+        }
         State.ConsumeOnce();
     }
 
@@ -45,23 +103,39 @@ internal sealed class KeyboardController
     public void Text(string text)
     {
         if (IsChord && text.Length == 1 && char.IsAsciiDigit(text[0]))
+        {
             SendWithModifiers(Offset(Vk.D0, text[0] - '0'));
+            Typing.Reset();
+        }
         else
-            injector.SendText(IsCaps ? text.ToUpperInvariant() : text);
+        {
+            var sent = IsCaps ? text.ToUpperInvariant() : text;
+            injector.SendText(sent);
+            Typing.Type(sent);
+        }
         State.ConsumeOnce();
     }
 
     /// <summary>Tasto speciale (Invio, frecce, Tab, ...) con tutti i modificatori attivi.</summary>
     public void Key(Vk vk)
     {
+        bool chord = IsChord;
         SendWithModifiers(vk);
         State.ConsumeOnce();
+
+        // Il buffer segue solo spazio e cancellazione; tutto il resto può spostare il cursore di testo.
+        if (chord) Typing.Reset();
+        else if (vk == Vk.Space) Typing.Type(" ");
+        else if (vk == Vk.Back) Typing.Backspace();
+        else if (vk == Vk.Enter) { Typing.Type("\n"); Typing.Reset(); }   // impara l'ultima parola, poi riparte
+        else Typing.Reset();
     }
 
     /// <summary>F1-F9 dopo Fn: si invia e la pagina torna alle funzioni normali.</summary>
     public void FunctionKey(int number)
     {
         SendWithModifiers(Offset(Vk.F1, number - 1));
+        Typing.Reset();
         State.ConsumeOnce();
         State.SetFnArmed(false);
     }
@@ -83,6 +157,10 @@ internal sealed class KeyboardController
     public void ShowTouchpad() => State.ShowPage(KeyboardPage.Touchpad);
 
     public void OpenSymbols() => State.ShowPage(KeyboardPage.Symbols);
+
+    public void OpenQuickSymbols() => State.ShowPage(KeyboardPage.QuickSymbols);
+
+    public void ShowLetters() => State.ShowPage(KeyboardPage.Letters);
 
     public void NextSymbolSet() => State.NextSymbolSet();
 

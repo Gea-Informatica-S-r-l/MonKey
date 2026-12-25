@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -11,6 +12,7 @@ namespace MonKey.Spike.Keyboard;
 
 /// <summary>
 /// Disegna la pagina corrente su una griglia 8 x 4 e la ridisegna a ogni cambio di stato.
+/// Sopra i tasti c'è una barra bassa: suggerimenti sulle colonne 1-6, diagnostica e Chiudi sulle 7-8.
 /// Nella pagina touchpad mette il touchpad sulle colonne 1-7.
 /// </summary>
 /// <remarks>
@@ -39,9 +41,16 @@ internal sealed class KeyboardView : Grid
     private static readonly IBrush HighlightBorderBrush = Rgb(0x8C, 0xC4, 0xFF);
     private static readonly IBrush HoldFillBrush = new SolidColorBrush(Color.FromArgb(0x90, 0x6F, 0xB4, 0xFF));
     private static readonly IBrush LightText = Rgb(0xEE, 0xEE, 0xEE);
+    private static readonly IBrush SuggestionBrush = Rgb(0x26, 0x2C, 0x38);
+    private static readonly IBrush DimText = Rgb(0x8A, 0x92, 0xA0);
+
+    // Altezza della barra dei suggerimenti rispetto a una fila di tasti (circa il doppio della vecchia riga di stato).
+    // Più avanti diventerà un'opzione regolabile.
+    private const double SuggestionBarHeight = 0.36;
 
     private readonly KeyboardController controller;
     private readonly Control touchpad;
+    private readonly Control statusArea;
     private readonly List<KeyVisual> keys = new();
     private readonly DispatcherTimer holdTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
     private readonly Stopwatch held = new();
@@ -52,12 +61,15 @@ internal sealed class KeyboardView : Grid
 
     private sealed record KeyVisual(KeyDef Def, Border Body, Border Fill, IBrush BaseBrush);
 
-    public KeyboardView(KeyboardController controller, Control touchpad)
+    /// <param name="statusArea">Diagnostica e Chiudi: nella barra in alto, colonne 7-8.</param>
+    public KeyboardView(KeyboardController controller, Control touchpad, Control statusArea)
     {
         this.controller = controller;
         this.touchpad = touchpad;
+        this.statusArea = statusArea;
         ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*,*,*,*");
-        RowDefinitions = new RowDefinitions("*,*,*,*");
+        RowDefinitions.Add(new RowDefinition(SuggestionBarHeight, GridUnitType.Star));
+        for (int i = 0; i < 4; i++) RowDefinitions.Add(new RowDefinition(1, GridUnitType.Star));
         Background = Brushes.Transparent;   // anche gli spazi fra i tasti ricevono il dito
 
         // Il touchpad gestisce da sé i suoi eventi (Handled): qui arrivano solo quelli dei tasti.
@@ -68,13 +80,16 @@ internal sealed class KeyboardView : Grid
             RoutingStrategies.Bubble);
         holdTimer.Tick += (_, _) => OnHoldTick();
 
-        controller.State.Changed += () =>
-        {
-            if (renderQueued) return;
-            renderQueued = true;
-            Dispatcher.UIThread.Post(Render);
-        };
+        controller.State.Changed += QueueRender;
+        controller.Typing.Changed += QueueRender;   // i suggerimenti cambiano a ogni lettera
         Render();
+    }
+
+    private void QueueRender()
+    {
+        if (renderQueued) return;
+        renderQueued = true;
+        Dispatcher.UIThread.Post(Render);
     }
 
     // --- Disegno ------------------------------------------------------------
@@ -86,17 +101,22 @@ internal sealed class KeyboardView : Grid
         keys.Clear();
         Children.Clear();
 
+        SetRow(statusArea, 0);
+        SetColumn(statusArea, 6);
+        SetColumnSpan(statusArea, 2);
+        Children.Add(statusArea);
+
         if (controller.State.Page == KeyboardPage.Touchpad)
         {
             touchpad.Margin = new Thickness(KeyGap);
-            SetRow(touchpad, 0);
+            SetRow(touchpad, 1);
             SetRowSpan(touchpad, 4);
             SetColumn(touchpad, 0);
             SetColumnSpan(touchpad, 7);
             Children.Add(touchpad);
         }
 
-        foreach (var def in KeyboardLayouts.For(controller))
+        foreach (var def in KeyboardLayouts.Suggestions(controller).Concat(KeyboardLayouts.For(controller)))
         {
             var key = CreateKey(def);
             keys.Add(key);
@@ -112,6 +132,7 @@ internal sealed class KeyboardView : Grid
             KeyStyle.Toggle => (ToggleBrush, Brushes.White),
             KeyStyle.ModifierOnce => (OnceBrush, Brushes.White),
             KeyStyle.ModifierLocked => (LockedBrush, Brushes.Black),
+            KeyStyle.Suggestion => (SuggestionBrush, LightText),
             _ => (NormalBrush, LightText),
         };
 
@@ -124,15 +145,25 @@ internal sealed class KeyboardView : Grid
         };
         var label = new TextBlock
         {
-            Text = def.Label,
             FontSize = def.FontSize,
             FontWeight = FontWeight.Medium,
             Foreground = foreground,
-            TextWrapping = TextWrapping.Wrap,
+            TextWrapping = def.Style == KeyStyle.Suggestion ? TextWrapping.NoWrap : TextWrapping.Wrap,
+            TextTrimming = TextTrimming.CharacterEllipsis,
             TextAlignment = TextAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        if (def.DimLength > 0)
+        {
+            // La parte già scritta in grigio, quella che verrà aggiunta in chiaro.
+            label.Inlines = new InlineCollection
+            {
+                new Run(def.Label[..def.DimLength]) { Foreground = DimText },
+                new Run(def.Label[def.DimLength..]),
+            };
+        }
+        else label.Text = def.Label;
         var content = new Panel { IsHitTestVisible = false };
         content.Children.Add(fill);
         content.Children.Add(label);
@@ -146,7 +177,7 @@ internal sealed class KeyboardView : Grid
             CornerRadius = new CornerRadius(14),
             Margin = new Thickness(KeyGap),
         };
-        SetRow(body, def.Row);
+        SetRow(body, def.Row + 1);   // la riga 0 della griglia è la barra dei suggerimenti
         SetColumn(body, def.Column);
         SetColumnSpan(body, def.Span);
         return new KeyVisual(def, body, fill, background);
@@ -207,7 +238,7 @@ internal sealed class KeyboardView : Grid
 
         current = key;
         if (current == null) return;
-        current.Body.Background = current.Def.Style == KeyStyle.Normal ? HighlightBrush : current.BaseBrush;
+        current.Body.Background = current.Def.Style is KeyStyle.Normal or KeyStyle.Suggestion ? HighlightBrush : current.BaseBrush;
         current.Body.BorderBrush = HighlightBorderBrush;
         if (current.Def.LongPress != null)
         {

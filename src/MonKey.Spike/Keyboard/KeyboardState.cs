@@ -1,6 +1,8 @@
 namespace MonKey.Spike.Keyboard;
 
-internal enum KeyboardPage { Letters, Functions, Symbols, Touchpad }
+// QuickSymbols: i simboli più usati, stesso layout delle lettere (tasto Symbol della pagina lettere).
+// Symbols: la pagina a 4 varianti con accentate, simboli rari ed emoticon (tasto Symbol delle funzioni).
+internal enum KeyboardPage { Letters, QuickSymbols, Functions, Symbols, Touchpad }
 
 internal enum Modifier { Caps, Ctrl, Alt, AltGr }
 

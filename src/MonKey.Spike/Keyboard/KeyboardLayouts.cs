@@ -2,14 +2,16 @@ using MonKey.Spike.Input;
 
 namespace MonKey.Spike.Keyboard;
 
-internal enum KeyStyle { Normal, Keypad, Toggle, ModifierOnce, ModifierLocked }
+internal enum KeyStyle { Normal, Keypad, Toggle, ModifierOnce, ModifierLocked, Suggestion }
 
 /// <summary>
 /// Un tasto sulla griglia 8 x 4: posizione, larghezza in colonne, etichetta e azione.
 /// <see cref="LongPress"/>, se presente, scatta tenendo premuto il tasto (e il tocco breve non parte).
+/// Row = <see cref="KeyboardLayouts.SuggestionRow"/> indica la barra dei suggerimenti sopra i tasti;
+/// <see cref="DimLength"/> = quanti caratteri iniziali dell'etichetta disegnare in grigio (la parte già scritta).
 /// </summary>
 internal sealed record KeyDef(int Row, int Column, int Span, string Label, double FontSize, Action Press,
-    KeyStyle Style = KeyStyle.Normal, Action? LongPress = null);
+    KeyStyle Style = KeyStyle.Normal, Action? LongPress = null, int DimLength = 0);
 
 /// <summary>
 /// Le pagine della tastiera, descritte come elenco di tasti. Griglia di 8 colonne x 4 file;
@@ -28,8 +30,30 @@ internal static class KeyboardLayouts
     private const string Space = "␣";
     private const string Switch = "⇄";
 
+    /// <summary>Riga della barra dei suggerimenti (sopra la fila 0 dei tasti).</summary>
+    public const int SuggestionRow = -1;
+    private const int SuggestionCount = 3;   // larghi due colonne ciascuno, sulle colonne 1-6
+    private const double SuggestionSize = 34;
+
+    /// <summary>
+    /// I suggerimenti della barra in alto, solo nelle pagine di scrittura (lettere e simboli rapidi).
+    /// Nelle altre la barra resta vuota, così i tasti non cambiano altezza.
+    /// </summary>
+    public static IEnumerable<KeyDef> Suggestions(KeyboardController c)
+    {
+        if (c.State.Page is not (KeyboardPage.Letters or KeyboardPage.QuickSymbols)) yield break;
+        int slot = 0;
+        foreach (var s in c.Suggestions(SuggestionCount))
+        {
+            yield return new KeyDef(SuggestionRow, slot * 2, 2, s.Word, SuggestionSize, () => c.AcceptSuggestion(s),
+                KeyStyle.Suggestion, DimLength: s.TypedLength);
+            slot++;
+        }
+    }
+
     public static IEnumerable<KeyDef> For(KeyboardController c) => c.State.Page switch
     {
+        KeyboardPage.QuickSymbols => QuickSymbols(c),
         KeyboardPage.Functions => Functions(c),
         KeyboardPage.Symbols => Symbols(c),
         KeyboardPage.Touchpad => TouchpadColumn(c),
@@ -50,12 +74,42 @@ internal static class KeyboardLayouts
             var label = (caps ? char.ToUpperInvariant(lower) : lower).ToString();
             yield return new KeyDef(i / 8, i % 8, 1, label, LetterSize, () => c.Letter(lower));
         }
-        // Ultima fila: Y Z | Del | ␣ (2) | ⌫ | ↵ | ⇄
-        yield return new KeyDef(3, 2, 1, "Del", FunctionSize, () => c.Key(Vk.Delete));
+        // Ultima fila: Y Z | Symbol | ␣ (2) | ⌫ | ↵ | ⇄
+        foreach (var key in BottomRow(c, "Symbol", c.OpenQuickSymbols)) yield return key;
+    }
+
+    /// <summary>
+    /// Ultima fila comune a lettere e simboli rapidi: dopo le prime due posizioni,
+    /// il tasto che passa all'altra pagina (Symbol / ABC), ␣ doppio, ⌫, ↵, ⇄.
+    /// </summary>
+    private static IEnumerable<KeyDef> BottomRow(KeyboardController c, string pageLabel, Action openPage)
+    {
+        yield return new KeyDef(3, 2, 1, pageLabel, FunctionSize, openPage);
         yield return new KeyDef(3, 3, 2, Space, LetterSize, () => c.Key(Vk.Space));
         yield return new KeyDef(3, 5, 1, Backspace, LetterSize, () => c.Key(Vk.Back));
         yield return new KeyDef(3, 6, 1, Enter, LetterSize, () => c.Key(Vk.Enter));
         yield return SwitchKey(c, 3, 7, 1);
+    }
+
+    // --- Simboli rapidi: i 26 più usati nei posti di a-z -------------------------
+    // Una fila per tipo: punteggiatura, parentesi e trattini, operatori; @ ed € al posto di y e z.
+    // Il tasto ABC sta dove nelle lettere c'è Symbol: si torna toccando lo stesso punto.
+    private static readonly string[] QuickSymbolKeys =
+    {
+        ".", ",", "?", "!", ":", ";", "'", "\"",
+        "(", ")", "[", "]", "-", "_", "/", "\\",
+        "+", "=", "*", "%", "<", ">", "&", "#",
+        "@", "€",
+    };
+
+    private static IEnumerable<KeyDef> QuickSymbols(KeyboardController c)
+    {
+        for (int i = 0; i < QuickSymbolKeys.Length; i++)
+        {
+            var symbol = QuickSymbolKeys[i];
+            yield return new KeyDef(i / 8, i % 8, 1, symbol, LetterSize, () => c.Text(symbol));
+        }
+        foreach (var key in BottomRow(c, "ABC", c.ShowLetters)) yield return key;
     }
 
     // --- Touchpad: occupa le colonne 1-7 (lo mette la vista); qui solo l'ultima colonna --

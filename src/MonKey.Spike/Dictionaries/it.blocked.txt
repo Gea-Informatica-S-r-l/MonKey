@@ -1,0 +1,62 @@
+# Parole che la predizione non propone mai (si possono comunque scrivere lettera per lettera).
+# Una per riga, in minuscolo. "*" finale = tutte le parole che iniziano così.
+# Attenzione ai prefissi: "cul*" bloccherebbe anche "cultura", "cag*" anche "cagnolino".
+#
+# Volutamente NON esclusi: parole mediche o descrittive usate anche come insulto
+# ("spastico", "ritardato", "handicappato"), perché chi usa MonKey può averne bisogno,
+# e insulti lievi di uso comune ("scemo", "cretino", "idiota", "pirla").
+
+# Volgarità
+cazz*
+succhiacazzi
+minchi*
+stronz*
+merd*
+puttan*
+coglion*
+rompicoglioni
+rompipalle
+fott*
+vaffanculo
+fanculo
+leccaculo
+culo
+culi
+culone
+inculare
+inculato
+inculata
+cagare
+cagata
+cagate
+cagato
+sborr*
+figa
+fica
+pompino
+pompini
+bocchinara
+segaiolo
+troia
+troie
+troiaio
+zoccola
+zoccole
+mignott*
+bastard*
+
+# Bestemmie scritte in una parola
+porcodio
+diocane
+porcamadonna
+
+# Insulti discriminatori
+froci*
+ricchion*
+negro
+negri
+negra
+negre
+terron*
+mongoloide
+mongoloidi

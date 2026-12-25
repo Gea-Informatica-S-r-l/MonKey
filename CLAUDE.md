@@ -64,11 +64,18 @@ Differenze di Avalonia 12 già incontrate:
 | File | Responsabilità |
 |---|---|
 | `Program.cs` | Avvio Avalonia, `App`, argomento opzionale con l'indice dello schermo |
-| `KeyboardWindow.cs` | Finestra principale: a tutto schermo sul monitor touch, mai attiva; riga di stato (diagnostica e pulsante Chiudi); crea touchpad e tastiera |
+| `KeyboardWindow.cs` | Finestra principale: a tutto schermo sul monitor touch, mai attiva; diagnostica e pulsante Chiudi (messi dalla vista nella barra in alto); crea predizione, touchpad e tastiera; azzera i suggerimenti a ogni clic e cambio di finestra attiva |
 | `Keyboard/KeyboardState.cs` | Stato: pagina visibile, variante Symbol, modificatori (`Off`/`Once`/`Locked`), Fn; evento `Changed` |
-| `Keyboard/KeyboardController.cs` | Cosa fa ogni tasto: applica i modificatori, invia, aggiorna lo stato; clic del mouse sulla punta del cursore virtuale |
+| `Keyboard/KeyboardController.cs` | Cosa fa ogni tasto: applica i modificatori, invia, aggiorna lo stato e il buffer di scrittura; suggerimenti (con le maiuscole giuste) e loro accettazione; clic del mouse sulla punta del cursore virtuale |
 | `Keyboard/KeyboardLayouts.cs` | Le pagine come elenchi dichiarativi di `KeyDef` (riga, colonna, larghezza, etichetta, azione, stile). **Per spostare un tasto si cambia qui** |
-| `Keyboard/KeyboardView.cs` | Griglia 8 × 4 che ridisegna la pagina a ogni cambio di stato (dopo il click, via `Dispatcher.Post`); nella pagina touchpad mette il touchpad sulle colonne 1–7. Segue il dito: evidenziazione, scivolamento, digitazione al rilascio, pressione prolungata con riempimento |
+| `Keyboard/KeyboardView.cs` | Barra dei suggerimenti in alto (colonne 1–6 suggerimenti, 7–8 diagnostica e Chiudi) sopra la griglia 8 × 4; ridisegna la pagina a ogni cambio di stato (dopo il click, via `Dispatcher.Post`); nella pagina touchpad mette il touchpad sulle colonne 1–7. Segue il dito: evidenziazione, scivolamento, digitazione al rilascio, pressione prolungata con riempimento |
+| `Prediction/IWordPredictor.cs` | Interfaccia della predizione, per poterla sostituire (es. un piccolo modello ONNX) |
+| `Prediction/NGramPredictor.cs` | Predizione a n-grammi senza dipendenze: dizionario di frequenza più parole dell'utente in un vocabolario ordinato per il completamento, bigrammi e trigrammi per la parola successiva, apprendimento personale salvato in `%LOCALAPPDATA%\MonKey\prediction.txt` |
+| `Prediction/FrequencyDictionary.cs` | Legge un dizionario di frequenza `Dictionaries/<lingua>.tsv` |
+| `Prediction/BlockedWords.cs` | Parole mai proposte, da `Dictionaries/<lingua>.blocked.txt` (`*` finale = prefisso) |
+| `Dictionaries/` | Un dizionario per lingua, TSV `word<TAB>count` (formato e fonti in `SOURCES.md`). `it.tsv`: 49.070 parole da FrequencyWords (OpenSubtitles 2018), CC BY-SA 4.0. Copiati accanto all'eseguibile |
+| `tools/Convert-FrequencyWords.ps1` (nella radice del repository) | Converte una lista di FrequencyWords nel formato dei dizionari: per aggiungere una lingua |
+| `Prediction/TypingBuffer.cs` | Ciò che MonKey ha scritto dall'ultimo azzeramento: parola in corso, parole precedenti della frase; apprende ogni parola finita |
 | `TouchpadArea.cs` | Area touchpad: 1 dito sposta, tocco = clic, 2 dita scorrono, tocco a 2 dita = clic destro. Ignora il mouse |
 | `CursorOverlay.cs` | Il cursore virtuale disegnato: freccia arancione in una finestrella trasparente, topmost, trasparente ai clic |
 | `Input/VirtualCursor.cs` | Posizione del cursore virtuale, sempre fuori dallo schermo della tastiera |
@@ -102,20 +109,42 @@ Differenze di Avalonia 12 già incontrate:
    - se il dito esce dalla tastiera, l'evidenziazione si spegne e non parte niente (annullamento);
    - si segue un dito alla volta;
    - dopo una pressione prolungata il dito viene ignorato fino al rilascio, così non "tocca" il tasto che la nuova pagina gli mette sotto.
-7. **Limite noto: UIPI.** Un processo normale non può inviare input alle app avviate come amministratore, né salire sopra il menu Start e altre interfacce di sistema. La soluzione è `uiAccess=true` nel manifest, con l'eseguibile firmato e installato in Program Files: da affrontare nel passaggio dal prototipo all'app vera. Le schermate UAC e di login restano comunque irraggiungibili.
+7. **Predizione senza vedere il testo.** MonKey non può leggere il testo dell'app di destinazione, quindi i suggerimenti si basano su un buffer interno di ciò che ha inviato (`TypingBuffer`). Il buffer segue lettere, simboli, spazio e ⌫, e si azzera quando il cursore di testo potrebbe essersi spostato:
+   - Invio (dopo aver appreso l'ultima parola), frecce, Tab, Del, tasti F e ogni combinazione;
+   - clic e rotellina dal touchpad;
+   - cambio di finestra attiva.
+
+   Predizione a n-grammi (opzione scelta fra quattro, senza LLM), dietro `IWordPredictor`. Si apprendono solo parole di sole lettere, da 2 a 30 caratteri.
+8. **Limite noto: UIPI.** Un processo normale non può inviare input alle app avviate come amministratore, né salire sopra il menu Start e altre interfacce di sistema. La soluzione è `uiAccess=true` nel manifest, con l'eseguibile firmato e installato in Program Files: da affrontare nel passaggio dal prototipo all'app vera. Le schermate UAC e di login restano comunque irraggiungibili.
 
 ## Layout della tastiera
 
+Sopra la griglia c'è una **barra bassa** (circa 0,36 dell'altezza di una fila, ~14 mm sul 16"):
+
+- colonne 1–6: **3 suggerimenti** larghi due colonne; la parte già scritta è in grigio. Un tocco completa la parola e aggiunge uno spazio; seguono la stessa regola dei tasti (rilascio, scivolamento). Compaiono solo nelle pagine di scrittura (lettere e simboli rapidi): nelle altre la barra resta vuota, così i tasti non cambiano altezza;
+- colonne 7–8: diagnostica in piccolo (finestra attiva, mouse dal tocco, cursore virtuale, modificatori) e Chiudi.
+
 La griglia è di **8 colonne × 4 file** a tutto schermo. Il tasto **⇄** sta sempre in fondo a destra:
 
-- **tocco**: dalle lettere apre le funzioni; dalle funzioni, dai simboli e dal touchpad riporta alle lettere;
+- **tocco**: dalle lettere apre le funzioni; da tutte le altre pagine riporta alle lettere;
 - **pressione prolungata** (500 ms, il tasto si riempie dal basso mentre lo tieni): apre il touchpad. Staccando prima vale come tocco.
 
 **Pagina 1, lettere**:
 
-- alfabeto in ordine A–Z, 8 per fila (i tasti sono circa 44 × 49 mm su un 16");
-- ultima fila: `Y Z Del ␣(2) ⌫ ↵ ⇄`;
+- alfabeto in ordine A–Z, 8 per fila (i tasti sono circa 44 × 47 mm su un 16");
+- ultima fila: `Y Z Symbol ␣(2) ⌫ ↵ ⇄`; Symbol apre i simboli rapidi (Del sta nella pagina funzioni);
 - le lettere sono minuscole e diventano maiuscole sui tasti quando Caps è attivo.
+
+**Simboli rapidi** (tasto Symbol della pagina lettere): stesso layout delle lettere, i 26 simboli più usati nei posti di a–z, una fila per tipo:
+
+```
+.  ,  ?  !  :  ;  '  "
+(  )  [  ]  -  _  /  \
++  =  *  %  <  >  &  #
+@  €  ABC  ␣(2)  ⌫  ↵  ⇄
+```
+
+ABC sta dove nelle lettere c'è Symbol: si torna alle lettere toccando lo stesso punto (o con ⇄). Accentate, simboli rari ed emoticon restano nella pagina Symbol a 4 varianti.
 
 **Touchpad** (pressione prolungata su ⇄): occupa le colonne 1–7. Ultima colonna, dall'alto: `Right click`, `Left click`, un posto **libero apposta** che separa i clic da ⇄, poi ⇄. I clic partono sulla punta del cursore virtuale.
 
@@ -140,7 +169,7 @@ Ctrl | ←     | ↓   | →      | * | 0 | # | ⇄
 - Alt Gr si invia come Alt destro (`VK_RMENU`).
 - **Fn** trasforma il tastierino in F1–F12 e Home/End in PgUp/PgDn. Resta evidenziato (blu) finché è attivo; un secondo tocco lo spegne, e si spegne da solo dopo un tasto F.
 
-**Pagina 3, Symbol**, in 4 varianti scelte col tasto in alto a destra (`1/4` … `4/4`):
+**Pagina 3, Symbol** (tasto Symbol della pagina funzioni), in 4 varianti scelte col tasto in alto a destra (`1/4` … `4/4`):
 
 - colonne 1–4: 16 simboli che cambiano con la variante:
   - 1/4 scrittura comune;
@@ -168,5 +197,12 @@ Ctrl | ←     | ↓   | →      | * | 0 | # | ⇄
   - durata della pressione prolungata su ⇄ (500 ms) e leggibilità del riempimento;
   - digitazione al rilascio con correzione scivolando: visibilità dell'evidenziazione e comodità dell'annullamento uscendo dalla tastiera.
 - Rischio d'uso: ⌫ e ↵ sono adiacenti e ↵ è largo una lettera. Se gli errori sono frequenti si valutano un distacco o una pressione prolungata su Invio.
+- Predizione:
+  - prove al tocco dei suggerimenti e della barra da ~14 mm;
+  - opzione per regolare l'altezza della barra (chiesta dall'utente, per dopo; oggi è la costante `SuggestionBarHeight`);
+  - altre lingue (es. `en` da `en_50k.txt` con lo stesso script) e come sceglierle;
+  - la lista viene da sottotitoli di film: le parolacce sono escluse da `it.blocked.txt` (108 parole del dizionario). Restano proponibili apposta le parole mediche usate anche come insulto ("spastico") e gli insulti lievi;
+  - prima di distribuire l'app: rispettare CC BY-SA 4.0 del dizionario (attribuzione in `SOURCES.md`, stessa licenza per il file modificato);
+  - riservatezza: le parole scritte con MonKey (anche in un campo password) finiscono nel file di apprendimento.
 - Passaggio all'app vera: `uiAccess`, firma, installazione, avvio automatico.
 - Porting macOS: implementazioni di invio input e di finestra non attivante dietro interfacce comuni.
