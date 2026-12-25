@@ -65,10 +65,10 @@ Differenze di Avalonia 12 già incontrate:
 |---|---|
 | `Program.cs` | Avvio Avalonia, `App`, argomento opzionale con l'indice dello schermo |
 | `KeyboardWindow.cs` | Finestra principale: a tutto schermo sul monitor touch, mai attiva; diagnostica e pulsante Chiudi (messi dalla vista nella barra in alto); crea predizione, touchpad e tastiera; azzera i suggerimenti a ogni clic e cambio di finestra attiva |
-| `Keyboard/KeyboardState.cs` | Stato: pagina visibile, sottopagina 1/2-2/2 (simboli, emoticon), modificatori (`Off`/`Once`/`Locked`), Fn; evento `Changed` |
+| `Keyboard/KeyboardState.cs` | Stato: pagina visibile, sottopagina 1/2-2/2 (simboli, emoticon), modificatori (`Off`/`Once`/`Locked`), Fn, modalità lente; evento `Changed` |
 | `Keyboard/KeyboardController.cs` | Cosa fa ogni tasto: applica i modificatori, invia, aggiorna lo stato e il buffer di scrittura; suggerimenti (con le maiuscole giuste) e loro accettazione; clic del mouse sulla punta del cursore virtuale |
 | `Keyboard/KeyboardLayouts.cs` | Le pagine come elenchi dichiarativi di `KeyDef` (riga, colonna, larghezza, etichetta, azione, stile). **Per spostare un tasto si cambia qui** |
-| `Keyboard/KeyboardView.cs` | Barra dei suggerimenti in alto (colonne 1–6 suggerimenti, 7–8 diagnostica e Chiudi) sopra la griglia 8 × 4; ridisegna la pagina a ogni cambio di stato (dopo il click, via `Dispatcher.Post`); nella pagina touchpad mette il touchpad sulle colonne 1–7. Segue il dito: evidenziazione, scivolamento, digitazione al rilascio, pressione prolungata con riempimento |
+| `Keyboard/KeyboardView.cs` | Barra in alto (colonne 1–6 suggerimenti, 7 lente, 8 diagnostica e Chiudi), mai ingrandita, sopra una finestra ritagliata con la griglia 8 × 4; ridisegna la pagina a ogni cambio di stato (dopo il click, via `Dispatcher.Post`); nella pagina touchpad mette il touchpad sulle colonne 1–7. Segue il dito: evidenziazione, scivolamento, digitazione al rilascio, pressione prolungata con riempimento. Lente: ingrandimento attorno al dito fermo, scorrimento ai bordi, ✕ per annullare (costanti `Lens*` in cima al file) |
 | `Prediction/IWordPredictor.cs` | Interfaccia della predizione, per poterla sostituire (es. un piccolo modello ONNX) |
 | `Prediction/NGramPredictor.cs` | Predizione a n-grammi senza dipendenze: dizionario di frequenza più parole dell'utente in un vocabolario ordinato per il completamento, bigrammi e trigrammi per la parola successiva (di partenza da Tatoeba e dell'utente), apprendimento personale salvato in `%LOCALAPPDATA%\MonKey\prediction.txt`. Ordine a tre livelli: ciò che l'utente ha scritto dopo le parole precedenti (anche una volta), poi ciò che le segue in Tatoeba, poi la frequenza generica |
 | `Prediction/NGramDictionary.cs` | Legge le coppie e terne di partenza `Dictionaries/<lingua>.ngrams.tsv` (`it`: 175.000 coppie e 216.000 terne dalle frasi di Tatoeba, CC BY 2.0 FR). Caricamento ~1,3 s e ~86 MB in Debug |
@@ -80,6 +80,7 @@ Differenze di Avalonia 12 già incontrate:
 | `tools/Build-TatoebaNGrams.py` | Genera `<lingua>.ngrams.tsv` dalle frasi di Tatoeba (Python, `python -I`); i filtri dei nomi di repertorio e delle serie generate sono pensati per l'italiano |
 | `Prediction/TypingBuffer.cs` | Ciò che MonKey ha scritto dall'ultimo azzeramento: parola in corso, parole precedenti della frase; apprende ogni parola finita |
 | `SplashView.cs` | Splash all'avvio, pannello sopra la tastiera nella stessa finestra (non ruba il fuoco): riquadro chiaro con angoli arrotondati, un terzo dello schermo, centrato sulla tastiera velata; dentro scritta MonKey in alto a sinistra, scimmietta al centro, logo Gea in basso a destra. 4 s, poi sfuma; un tocco la salta |
+| `CloseConfirmView.cs` | Conferma della chiusura (pulsante Chiudi): pannello sopra la tastiera velata, nella stessa finestra; due tasti grandi, Chiudi rosso a sinistra e Annulla a destra (sotto il dito che ha appena toccato Chiudi, così un doppio tocco annulla); partono al rilascio sullo stesso tasto |
 | `Assets/` | Immagini incluse nell'eseguibile (`AvaloniaResource`): `Logo.png`, `MonKeyName.png`, `Gea.png`, ritagliate dai margini trasparenti degli originali in `img/` |
 | `TouchpadArea.cs` | Area touchpad: 1 dito sposta, tocco = clic, 2 dita scorrono, tocco a 2 dita = clic destro. Ignora il mouse |
 | `CursorOverlay.cs` | Il cursore virtuale disegnato: freccia arancione trasparente al 30% (`ArrowOpacity`) in una finestrella trasparente, topmost, trasparente ai clic |
@@ -120,14 +121,22 @@ Differenze di Avalonia 12 già incontrate:
    - cambio di finestra attiva.
 
    Predizione a n-grammi (opzione scelta fra quattro, senza LLM), dietro `IWordPredictor`. Si apprendono solo parole di sole lettere, da 2 a 30 caratteri.
-8. **Limite noto: UIPI.** Un processo normale non può inviare input alle app avviate come amministratore, né salire sopra il menu Start e altre interfacce di sistema. La soluzione è `uiAccess=true` nel manifest, con l'eseguibile firmato e installato in Program Files: da affrontare nel passaggio dal prototipo all'app vera. Le schermate UAC e di login restano comunque irraggiungibili.
+8. **Lente per chi non riesce a colpire tasti di queste dimensioni.** Con la modalità accesa (tasto con la lente nella barra), se il dito resta fermo 300 ms la griglia dei tasti si ingrandisce **attorno al dito** (1,5×, 2× o 2,5×, scelti col tasto): il tasto sotto il dito resta fermo e per passare al vicino serve un movimento più ampio, così piccoli tremori non cambiano tasto. Non l'effetto del dock di macOS, dove i tasti vicini si spostano mentre il dito si muove.
+   - Nella fascia del 15% vicino a un bordo la griglia scorre (più veloce verso il bordo), senza mai lasciare vuoti.
+   - Al rilascio parte il tasto evidenziato e la griglia torna normale.
+   - Il bordo non serve più per annullare: la barra non si ingrandisce e al posto della lente e della diagnostica mostra un ✕; rilasciare lì non invia niente.
+   - Non parte sui suggerimenti, su ⇄ (pressione prolungata) e nella pagina touchpad.
+   - **Antirimbalzo** (con la modalità accesa, zoom già partito o no): il tasto parte solo se il dito resta staccato per 200 ms (`ReleaseDebounce`). Se si riappoggia prima, è lo stesso gesto: lente, scorrimento ed evidenziazione riprendono da dov'erano. Chi usa la lente ha spesso un tocco instabile; il prezzo è un ritardo di 200 ms su ogni tasto.
+9. **Limite noto: UIPI.** Un processo normale non può inviare input alle app avviate come amministratore, né salire sopra il menu Start e altre interfacce di sistema. La soluzione è `uiAccess=true` nel manifest, con l'eseguibile firmato e installato in Program Files: da affrontare nel passaggio dal prototipo all'app vera. Le schermate UAC e di login restano comunque irraggiungibili.
 
 ## Layout della tastiera
 
 Sopra la griglia c'è una **barra bassa** (circa 0,36 dell'altezza di una fila, ~14 mm sul 16"):
 
 - colonne 1–6: **3 suggerimenti** larghi due colonne; la parte già scritta è in grigio. Un tocco completa la parola e aggiunge uno spazio, che si toglie da solo se il tasto successivo è `. , ; : ! ? )`; seguono la stessa regola dei tasti (rilascio, scivolamento). Compaiono solo nelle pagine di scrittura (lettere e simboli rapidi): nelle altre la barra resta vuota, così i tasti non cambiano altezza;
-- colonne 7–8: diagnostica in piccolo (finestra attiva, mouse dal tocco, cursore virtuale, modificatori) e Chiudi.
+- colonna 7: tasto della **lente**, in tutte le pagine: ogni tocco passa da spenta (disegno di una lente) a 1,5×, 2×, 2,5× (arancione, con l'ingrandimento scritto) e di nuovo a spenta;
+- colonna 8: diagnostica in piccolo (finestra attiva, mouse dal tocco, cursore virtuale, modificatori) e Chiudi;
+- con la lente attiva, le colonne 7–8 diventano un ✕ che annulla.
 
 La griglia è di **8 colonne × 4 file** a tutto schermo. Il tasto **⇄** sta sempre in fondo a destra:
 
@@ -196,7 +205,8 @@ Ctrl | ←     | ↓   | →      | * | 0 | # | ⇄
   - Alt Gr + E = € sul layout italiano;
   - comportamento di PrtSc;
   - durata della pressione prolungata su ⇄ (500 ms) e leggibilità del riempimento;
-  - digitazione al rilascio con correzione scivolando: visibilità dell'evidenziazione e comodità dell'annullamento uscendo dalla tastiera.
+  - digitazione al rilascio con correzione scivolando: visibilità dell'evidenziazione e comodità dell'annullamento uscendo dalla tastiera;
+  - lente: ritardo (300 ms), livelli di ingrandimento, fascia (15%) e velocità dello scorrimento, raggiungibilità del ✕; con la mano appoggiata, se seguire il primo contatto (oggi) o il punto medio dei contatti.
 - Rischio d'uso: ⌫ e ↵ sono adiacenti e ↵ è largo una lettera. Se gli errori sono frequenti si valutano un distacco o una pressione prolungata su Invio.
 - Predizione:
   - prove al tocco dei suggerimenti e della barra da ~14 mm;

@@ -33,6 +33,7 @@ internal sealed class KeyboardWindow : Window
     private readonly DispatcherTimer statusTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private IntPtr lastForeground;        // per azzerare i suggerimenti quando cambia la finestra attiva
     private readonly SplashView splash = new();
+    private readonly Panel root = new();   // tastiera, e sopra di essa splash e conferma di chiusura
     private IntPtr hwnd;
     private SubclassProc? subclassProc;   // tenuto in un campo: il GC non deve raccoglierlo
     private readonly CursorOverlay overlay = new();
@@ -163,7 +164,7 @@ internal sealed class KeyboardWindow : Window
             VerticalContentAlignment = VerticalAlignment.Center,
             Margin = new Thickness(8, 0, 0, 0),
         };
-        exit.Click += (_, _) => Close();
+        exit.Click += (_, _) => AskToClose();
 
         var statusArea = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(6) };
         Grid.SetColumn(exit, 1);
@@ -174,9 +175,17 @@ internal sealed class KeyboardWindow : Window
         var keyboard = new KeyboardView(keys, touchpad, statusArea) { Margin = new Thickness(6) };
 
         // La splash sta sopra la tastiera, nella stessa finestra (non attivante), e si toglie da sola.
-        var root = new Panel();
         root.Children.Add(keyboard);
         root.Children.Add(splash);
         return root;
+    }
+
+    /// <summary>Pulsante Chiudi: prima la conferma con due tasti grandi, sopra la tastiera.</summary>
+    private void AskToClose()
+    {
+        if (root.Children.OfType<CloseConfirmView>().Any()) return;
+        CloseConfirmView? confirm = null;
+        confirm = new CloseConfirmView(Close, () => root.Children.Remove(confirm!));
+        root.Children.Add(confirm);
     }
 }

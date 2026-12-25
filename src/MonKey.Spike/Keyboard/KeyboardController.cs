@@ -225,6 +225,9 @@ internal sealed class KeyboardController
 
     public void ToggleFn() => State.SetFnArmed(!State.FnArmed);
 
+    /// <summary>Tasto della lente nella barra in alto: spenta, 1,5x, 2x, 2,5x, di nuovo spenta.</summary>
+    public void NextLensLevel() => State.NextLensLevel();
+
     /// <summary>Codice tasto successivo nella serie (A..Z, 0..9, F1..F12).</summary>
     private static Vk Offset(Vk first, int n) => (Vk)((ushort)first + n);
 

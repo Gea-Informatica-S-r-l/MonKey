@@ -3,10 +3,11 @@ using MonKey.Spike.Input;
 namespace MonKey.Spike.Keyboard;
 
 // Emoji: come Normal, ma disegnato con il carattere a colori delle emoticon.
-internal enum KeyStyle { Normal, Keypad, Toggle, ModifierOnce, ModifierLocked, Suggestion, Emoji }
+// Cancel: il ✕ della lente, che annulla il tasto in corso.
+internal enum KeyStyle { Normal, Keypad, Toggle, ModifierOnce, ModifierLocked, Suggestion, Emoji, Cancel }
 
 /// <summary>Disegno al posto dell'etichetta: lo traccia la vista.</summary>
-internal enum KeyIcon { None, MouseLeft, MouseRight }
+internal enum KeyIcon { None, MouseLeft, MouseRight, Lens }
 
 /// <summary>
 /// Un tasto sulla griglia 8 x 4: posizione, larghezza in colonne, etichetta e azione.
@@ -40,11 +41,26 @@ internal static class KeyboardLayouts
     private const int SuggestionCount = 3;   // larghi due colonne ciascuno, sulle colonne 1-6
     private const double SuggestionSize = 34;
 
+    /// <summary>Colonna della barra in alto con il tasto della lente (la 7; la 8 è diagnostica e Chiudi).</summary>
+    public const int LensColumn = 6;
+    private static readonly System.Globalization.CultureInfo Italian = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+
     /// <summary>
-    /// I suggerimenti della barra in alto, solo nelle pagine di scrittura (lettere e simboli rapidi).
-    /// Nelle altre la barra resta vuota, così i tasti non cambiano altezza.
+    /// I tasti della barra in alto: i suggerimenti, solo nelle pagine di scrittura (lettere e simboli),
+    /// e il tasto della lente, in tutte. Senza suggerimenti la barra resta vuota, così i tasti non cambiano altezza.
     /// </summary>
-    public static IEnumerable<KeyDef> Suggestions(KeyboardController c)
+    public static IEnumerable<KeyDef> Bar(KeyboardController c)
+    {
+        // Spenta: il disegno della lente. Accesa: arancione, con l'ingrandimento scelto ("2×").
+        var state = c.State;
+        yield return state.LensMode
+            ? new KeyDef(SuggestionRow, LensColumn, 1, state.LensZoom.ToString("0.#", Italian) + "×", SuggestionSize,
+                c.NextLensLevel, KeyStyle.ModifierLocked)
+            : new KeyDef(SuggestionRow, LensColumn, 1, "Zoom", FunctionSize, c.NextLensLevel, Icon: KeyIcon.Lens);
+        foreach (var s in Suggestions(c)) yield return s;
+    }
+
+    private static IEnumerable<KeyDef> Suggestions(KeyboardController c)
     {
         if (c.State.Page is not (KeyboardPage.Letters or KeyboardPage.QuickSymbols)) yield break;
         int slot = 0;
