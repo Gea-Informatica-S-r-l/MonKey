@@ -4,8 +4,11 @@ using MonKey.Spike.Prediction;
 
 namespace MonKey.Spike.Keyboard;
 
-/// <summary>Un suggerimento: la parola da mostrare (con le maiuscole giuste) e quante lettere sono già scritte.</summary>
-internal sealed record Suggestion(string Word, int TypedLength);
+/// <summary>
+/// Un suggerimento: la parola da mostrare, quanti caratteri iniziali sono già scritti (in grigio)
+/// e quanti caratteri scritti vanno cancellati prima di completarla (correzioni come "perche" -> "perché").
+/// </summary>
+internal sealed record Suggestion(string Word, int TypedLength, int Erase = 0);
 
 /// <summary>
 /// Cosa fa ogni tasto: applica i modificatori attivi, invia all'applicazione e aggiorna lo stato.
@@ -39,17 +42,56 @@ internal sealed class KeyboardController
         if (!Typing.CanSuggest) return [];
         var typed = Typing.CurrentWord;
         return predictor.Suggest(Typing.PreviousWords, typed, count)
-            .Select(w => new Suggestion(typed + MatchCase(w, typed)[typed.Length..], typed.Length))
+            .Select(w => ToSuggestion(MatchCase(w, typed), typed))
             .ToList();
+    }
+
+    /// <summary>
+    /// Di solito il suggerimento continua ciò che è scritto. Se lo corregge ("perche" -> "perché"),
+    /// resta la parte in comune e la differenza si cancella all'accettazione.
+    /// </summary>
+    private static Suggestion ToSuggestion(string word, string typed)
+    {
+        int common = 0;
+        while (common < typed.Length && common < word.Length
+               && char.ToLower(typed[common], Italian) == char.ToLower(word[common], Italian))
+            common++;
+        return new Suggestion(typed[..common] + word[common..], common, typed.Length - common);
     }
 
     /// <summary>Completa la parola con il suggerimento e aggiunge uno spazio. I modificatori non contano.</summary>
     public void AcceptSuggestion(Suggestion s)
     {
+        for (int i = 0; i < s.Erase; i++)
+        {
+            injector.SendChord(Vk.Back);
+            Typing.Backspace();
+        }
         var rest = s.Word[s.TypedLength..] + " ";
         injector.SendText(rest);
         Typing.Type(rest);
         State.ConsumeOnce();   // vale come un tasto: Caps "una volta" non resta acceso per la parola dopo
+        autoSpace = true;
+    }
+
+    // Segni che si attaccano alla parola: se seguono un suggerimento, lo spazio automatico si toglie.
+    private const string AttachingPunctuation = ".,;:!?)";
+
+    /// <summary>
+    /// Vero subito dopo un suggerimento: l'ultimo carattere inviato è lo spazio aggiunto da MonKey.
+    /// Qualsiasi altro tasto lo spegne.
+    /// </summary>
+    private bool autoSpace;
+
+    /// <summary>Toglie lo spazio automatico se il testo che sta per partire è un segno di punteggiatura.</summary>
+    private void RemoveAutoSpaceBefore(string text)
+    {
+        if (autoSpace && text.Length == 1 && AttachingPunctuation.Contains(text[0]))
+        {
+            injector.SendChord(Vk.Back);
+            Typing.Backspace();
+        }
+        autoSpace = false;
     }
 
     /// <summary>Le maiuscole del suggerimento seguono quelle digitate (o Caps, a inizio parola).</summary>
@@ -63,7 +105,11 @@ internal sealed class KeyboardController
     }
 
     /// <summary>Il cursore di testo potrebbe essersi spostato (clic, cambio di finestra): i suggerimenti ripartono.</summary>
-    public void ResetTyping() => Typing.Reset();
+    public void ResetTyping()
+    {
+        autoSpace = false;
+        Typing.Reset();
+    }
 
     /// <summary>Salva le parole apprese (alla chiusura).</summary>
     public void SavePrediction() => predictor.Save();
@@ -85,6 +131,7 @@ internal sealed class KeyboardController
     /// <summary>Lettera a-z: testo (maiuscolo con Caps) oppure combinazione se c'è Ctrl/Alt/Alt Gr.</summary>
     public void Letter(char lower)
     {
+        autoSpace = false;
         if (IsChord)
         {
             SendWithModifiers(Offset(Vk.A, lower - 'a'));   // Ctrl+V, Ctrl+Z, ... cambiano il testo
@@ -104,11 +151,13 @@ internal sealed class KeyboardController
     {
         if (IsChord && text.Length == 1 && char.IsAsciiDigit(text[0]))
         {
+            autoSpace = false;
             SendWithModifiers(Offset(Vk.D0, text[0] - '0'));
             Typing.Reset();
         }
         else
         {
+            RemoveAutoSpaceBefore(text);   // "casa ." diventa "casa."
             var sent = IsCaps ? text.ToUpperInvariant() : text;
             injector.SendText(sent);
             Typing.Type(sent);
@@ -119,6 +168,7 @@ internal sealed class KeyboardController
     /// <summary>Tasto speciale (Invio, frecce, Tab, ...) con tutti i modificatori attivi.</summary>
     public void Key(Vk vk)
     {
+        autoSpace = false;
         bool chord = IsChord;
         SendWithModifiers(vk);
         State.ConsumeOnce();
@@ -134,6 +184,7 @@ internal sealed class KeyboardController
     /// <summary>F1-F9 dopo Fn: si invia e la pagina torna alle funzioni normali.</summary>
     public void FunctionKey(int number)
     {
+        autoSpace = false;
         SendWithModifiers(Offset(Vk.F1, number - 1));
         Typing.Reset();
         State.ConsumeOnce();
@@ -156,7 +207,7 @@ internal sealed class KeyboardController
     /// <summary>Pressione prolungata su ⇄: touchpad sulle prime sette colonne.</summary>
     public void ShowTouchpad() => State.ShowPage(KeyboardPage.Touchpad);
 
-    public void OpenSymbols() => State.ShowPage(KeyboardPage.Symbols);
+    public void OpenEmoji() => State.ShowPage(KeyboardPage.Emoji);
 
     public void OpenQuickSymbols() => State.ShowPage(KeyboardPage.QuickSymbols);
 
@@ -169,7 +220,8 @@ internal sealed class KeyboardController
         ShowLetters();
     }
 
-    public void NextSymbolSet() => State.NextSymbolSet();
+    /// <summary>Tasto 1/2 - 2/2 delle pagine di simboli ed emoticon.</summary>
+    public void NextSubPage(int count) => State.NextSubPage(count);
 
     public void ToggleFn() => State.SetFnArmed(!State.FnArmed);
 

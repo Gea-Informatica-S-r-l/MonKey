@@ -23,7 +23,7 @@ namespace MonKey.Spike;
 /// </remarks>
 internal sealed class SplashView : Grid
 {
-    private static readonly TimeSpan ShowTime = TimeSpan.FromMilliseconds(2000);
+    private static readonly TimeSpan ShowTime = TimeSpan.FromMilliseconds(4000);
     private static readonly TimeSpan FadeTime = TimeSpan.FromMilliseconds(400);
     private static readonly IBrush CardBackground = new SolidColorBrush(Color.FromRgb(0xFA, 0xF7, 0xF2));
     private static readonly IBrush Dim = new SolidColorBrush(Color.FromArgb(0x80, 0x00, 0x00, 0x00));   // vela la tastiera dietro

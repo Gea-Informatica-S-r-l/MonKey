@@ -1,8 +1,8 @@
 namespace MonKey.Spike.Keyboard;
 
-// QuickSymbols: i simboli più usati, stesso layout delle lettere (tasto Symbol della pagina lettere).
-// Symbols: la pagina a 4 varianti con accentate, simboli rari ed emoticon (tasto Symbol delle funzioni).
-internal enum KeyboardPage { Letters, QuickSymbols, Functions, Symbols, Touchpad }
+// QuickSymbols: simboli e accentate in due sottopagine, stesso layout delle lettere (tasto Symbol delle lettere).
+// Emoji: emoticon a colori in due sottopagine (tasto 😀 della pagina funzioni).
+internal enum KeyboardPage { Letters, QuickSymbols, Functions, Emoji, Touchpad }
 
 internal enum Modifier { Caps, Ctrl, Alt, AltGr }
 
@@ -15,8 +15,6 @@ internal enum ModifierState { Off, Once, Locked }
 /// </summary>
 internal sealed class KeyboardState
 {
-    public const int SymbolSetCount = 4;   // 1/4, 2/4, 3/4 simboli; 4/4 emoticon
-
     private readonly Dictionary<Modifier, ModifierState> modifiers =
         Enum.GetValues<Modifier>().ToDictionary(m => m, _ => ModifierState.Off);
 
@@ -24,10 +22,10 @@ internal sealed class KeyboardState
 
     public KeyboardPage Page { get; private set; } = KeyboardPage.Letters;
 
-    /// <summary>Variante corrente della pagina Symbol, da 0 a <see cref="SymbolSetCount"/> - 1.</summary>
-    public int SymbolSet { get; private set; }
+    /// <summary>Sottopagina di simboli o emoticon (0 = 1/2, 1 = 2/2). Ogni cambio di pagina riparte da 0.</summary>
+    public int SubPage { get; private set; }
 
-    /// <summary>Vero dopo il tocco su Fn: la pagina funzioni mostra F1-F9.</summary>
+    /// <summary>Vero dopo il tocco su Fn: la pagina funzioni mostra F1-F12.</summary>
     public bool FnArmed { get; private set; }
 
     public ModifierState Get(Modifier m) => modifiers[m];
@@ -37,13 +35,15 @@ internal sealed class KeyboardState
     public void ShowPage(KeyboardPage page)
     {
         Page = page;
+        SubPage = 0;
         FnArmed = false;
         Changed?.Invoke();
     }
 
-    public void NextSymbolSet()
+    /// <summary>Passa alla sottopagina successiva (1/2 -> 2/2 -> 1/2).</summary>
+    public void NextSubPage(int count)
     {
-        SymbolSet = (SymbolSet + 1) % SymbolSetCount;
+        SubPage = (SubPage + 1) % count;
         Changed?.Invoke();
     }
 

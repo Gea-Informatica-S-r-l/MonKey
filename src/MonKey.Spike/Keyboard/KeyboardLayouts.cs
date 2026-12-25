@@ -2,16 +2,21 @@ using MonKey.Spike.Input;
 
 namespace MonKey.Spike.Keyboard;
 
-internal enum KeyStyle { Normal, Keypad, Toggle, ModifierOnce, ModifierLocked, Suggestion }
+// Emoji: come Normal, ma disegnato con il carattere a colori delle emoticon.
+internal enum KeyStyle { Normal, Keypad, Toggle, ModifierOnce, ModifierLocked, Suggestion, Emoji }
+
+/// <summary>Disegno al posto dell'etichetta: lo traccia la vista.</summary>
+internal enum KeyIcon { None, MouseLeft, MouseRight }
 
 /// <summary>
 /// Un tasto sulla griglia 8 x 4: posizione, larghezza in colonne, etichetta e azione.
 /// <see cref="LongPress"/>, se presente, scatta tenendo premuto il tasto (e il tocco breve non parte).
 /// Row = <see cref="KeyboardLayouts.SuggestionRow"/> indica la barra dei suggerimenti sopra i tasti;
 /// <see cref="DimLength"/> = quanti caratteri iniziali dell'etichetta disegnare in grigio (la parte già scritta).
+/// Con <see cref="Icon"/> il tasto mostra un disegno; l'etichetta resta come descrizione.
 /// </summary>
 internal sealed record KeyDef(int Row, int Column, int Span, string Label, double FontSize, Action Press,
-    KeyStyle Style = KeyStyle.Normal, Action? LongPress = null, int DimLength = 0);
+    KeyStyle Style = KeyStyle.Normal, Action? LongPress = null, int DimLength = 0, KeyIcon Icon = KeyIcon.None);
 
 /// <summary>
 /// Le pagine della tastiera, descritte come elenco di tasti. Griglia di 8 colonne x 4 file;
@@ -55,7 +60,7 @@ internal static class KeyboardLayouts
     {
         KeyboardPage.QuickSymbols => QuickSymbols(c),
         KeyboardPage.Functions => Functions(c),
-        KeyboardPage.Symbols => Symbols(c),
+        KeyboardPage.Emoji => Emoji(c),
         KeyboardPage.Touchpad => TouchpadColumn(c),
         _ => Letters(c),
     };
@@ -79,8 +84,8 @@ internal static class KeyboardLayouts
     }
 
     /// <summary>
-    /// Ultima fila comune a lettere e simboli rapidi: dopo le prime due posizioni,
-    /// il tasto che passa all'altra pagina (Symbol / ABC), ␣ doppio, ⌫, ↵, ⇄.
+    /// Ultima fila comune a lettere e simboli: dopo le prime due posizioni,
+    /// il tasto di pagina (Symbol / 1/2 / 2/2), ␣ doppio, ⌫, ↵, ⇄.
     /// </summary>
     private static IEnumerable<KeyDef> BottomRow(KeyboardController c, string pageLabel, Action openPage)
     {
@@ -91,39 +96,90 @@ internal static class KeyboardLayouts
         yield return SwitchKey(c, 3, 7, 1);
     }
 
-    // --- Simboli rapidi: i 26 più usati nei posti di a-z -------------------------
-    // Una fila per tipo: punteggiatura, parentesi e trattini, operatori; @ ed € al posto di y e z.
-    // Il tasto ABC sta dove nelle lettere c'è Symbol: si torna toccando lo stesso punto.
+    // --- Simboli: due sottopagine da 26 nei posti di a-z ----------------------------
+    // Una fila per tipo. Nella 1/2 le accentate, per chi scrive in italiano.
+    // Il tasto 1/2 - 2/2 sta dove nelle lettere c'è Symbol; alle lettere si torna con ⇄.
     // Dopo un simbolo la tastiera torna da sola alle lettere (␣, ⌫ e ↵ invece restano qui).
-    private static readonly string[] QuickSymbolKeys =
+    private static readonly string[][] QuickSymbolPages =
     {
-        ".", ",", "?", "!", ":", ";", "'", "\"",
-        "(", ")", "[", "]", "-", "_", "/", "\\",
-        "+", "=", "*", "%", "<", ">", "&", "#",
-        "@", "€",
+        new[]
+        {
+            ".", ",", "?", "!", ":", ";", "'", "\"",
+            "(", ")", "[", "]", "-", "_", "/", "\\",
+            "è", "é", "à", "ò", "ù", "ì", "ç", "°",
+            "@", "€",
+        },
+        new[]
+        {
+            "+", "=", "*", "%", "<", ">", "&", "#",
+            "{", "}", "$", "£", "|", "~", "^", "`",
+            "«", "»", "§", "…", "–", "×", "÷", "±",
+            "²", "³",
+        },
     };
 
     private static IEnumerable<KeyDef> QuickSymbols(KeyboardController c)
     {
-        for (int i = 0; i < QuickSymbolKeys.Length; i++)
+        var caps = c.State.IsActive(Modifier.Caps);
+        var page = c.State.SubPage;
+        var symbols = QuickSymbolPages[page];
+        for (int i = 0; i < symbols.Length; i++)
         {
-            var symbol = QuickSymbolKeys[i];
-            yield return new KeyDef(i / 8, i % 8, 1, symbol, LetterSize, () => c.QuickSymbol(symbol));
+            var symbol = symbols[i];
+            var label = caps ? symbol.ToUpperInvariant() : symbol;   // con Caps le accentate diventano È, À, ...
+            yield return new KeyDef(i / 8, i % 8, 1, label, LetterSize, () => c.QuickSymbol(symbol));
         }
-        foreach (var key in BottomRow(c, "ABC", c.ShowLetters)) yield return key;
+        var count = QuickSymbolPages.Length;
+        foreach (var key in BottomRow(c, $"{page + 1}/{count}", () => c.NextSubPage(count))) yield return key;
+    }
+
+    // --- Emoticon: due sottopagine da 28 sulle colonne 1-7 --------------------------
+    // Colonna fissa: 1/2 - 2/2, ⌫, ␣, ⇄. Dopo un'emoticon la pagina resta aperta (spesso se ne mettono più di una).
+    private static readonly string[][] EmojiPages =
+    {
+        new[]
+        {
+            "😀", "😂", "😊", "😍", "😘", "😉", "😎",
+            "🤔", "😅", "😢", "😭", "😡", "😮", "🙏",
+            "👍", "👎", "👏", "👌", "✌️", "💪", "👋",
+            "❤️", "🔥", "🎉", "✅", "❌", "⭐", "☀️",
+        },
+        new[]
+        {
+            "🥰", "😴", "🤗", "😇", "🙄", "😬", "🤒",
+            "😱", "🥳", "😋", "🤣", "😔", "😏", "🤞",
+            "🙌", "🤝", "💯", "💙", "💔", "🌹", "🎂",
+            "☕", "🍕", "🏠", "🚗", "📞", "💊", "🐶",
+        },
+    };
+
+    private static IEnumerable<KeyDef> Emoji(KeyboardController c)
+    {
+        var page = c.State.SubPage;
+        var emoji = EmojiPages[page];
+        for (int i = 0; i < emoji.Length; i++)
+        {
+            var e = emoji[i];
+            yield return new KeyDef(i / 7, i % 7, 1, e, EmojiSize, () => c.Text(e), KeyStyle.Emoji);
+        }
+        var count = EmojiPages.Length;
+        yield return new KeyDef(0, 7, 1, $"{page + 1}/{count}", FunctionSize, () => c.NextSubPage(count));
+        yield return new KeyDef(1, 7, 1, Backspace, LetterSize, () => c.Key(Vk.Back));
+        yield return new KeyDef(2, 7, 1, Space, LetterSize, () => c.Key(Vk.Space));
+        yield return SwitchKey(c, 3, 7, 1);
     }
 
     // --- Touchpad: occupa le colonne 1-7 (lo mette la vista); qui solo l'ultima colonna --
     // Clic destro, clic sinistro, un posto libero che li separa da ⇄, poi ⇄.
     private static IEnumerable<KeyDef> TouchpadColumn(KeyboardController c)
     {
-        yield return new KeyDef(0, 7, 1, "Right click", ClickLabelSize, () => c.MouseClick(right: true));
-        yield return new KeyDef(1, 7, 1, "Left click", ClickLabelSize, () => c.MouseClick(right: false));
+        yield return new KeyDef(0, 7, 1, "Right click", ClickLabelSize, () => c.MouseClick(right: true), Icon: KeyIcon.MouseRight);
+        yield return new KeyDef(1, 7, 1, "Left click", ClickLabelSize, () => c.MouseClick(right: false), Icon: KeyIcon.MouseLeft);
         yield return SwitchKey(c, 3, 7, 1);
     }
 
     // --- Pagina 2: funzioni (32 tasti singoli) --------------------------------
-    //   Esc   PrtSc Del    Fn     | 1 2 3 | Symbol
+    //   Esc   PrtSc Del    Fn     | 1 2 3 | 😀 (emoticon)
     //   Tab   Win   Alt    Alt Gr | 4 5 6 | ⌫
     //   Caps  Home  ↑      End    | 7 8 9 | ↵
     //   Ctrl  ←     ↓      →      | * 0 # | ⇄
@@ -176,8 +232,8 @@ internal static class KeyboardLayouts
             }
         }
 
-        // Colonna fissa: Symbol | ⌫ | ↵ | ⇄
-        yield return new KeyDef(0, 7, 1, "Symbol", FunctionSize, c.OpenSymbols);
+        // Colonna fissa: emoticon | ⌫ | ↵ | ⇄
+        yield return new KeyDef(0, 7, 1, "😀", EmojiSize, c.OpenEmoji, KeyStyle.Emoji);
         yield return new KeyDef(1, 7, 1, Backspace, LetterSize, () => c.Key(Vk.Back));
         yield return new KeyDef(2, 7, 1, Enter, LetterSize, () => c.Key(Vk.Enter));
         yield return SwitchKey(c, 3, 7, 1);
@@ -193,57 +249,6 @@ internal static class KeyboardLayouts
         _ => KeyStyle.Normal,
     };
 
-    // --- Pagina 3: Symbol (4 varianti) ------------------------------------------
-    // Varianti 1-3: 16 simboli a sinistra (colonne 1-4), tastierino fisso (5-7).
-    // Variante 4: 28 emoticon sulle colonne 1-7, senza tastierino. "" = posto libero.
-    private static readonly string[][] SymbolSets =
-    {
-        new[] { ".", ",", "?", "!", "'", "\"", ":", ";", "è", "é", "à", "ò", "ù", "ì", "@", "€" },
-        new[] { "-", "_", "/", "\\", "(", ")", "[", "]", "+", "=", "%", "&", "<", ">", "{", "}" },
-        new[] { "$", "£", "°", "§", "|", "~", "^", "`", "ç", "", "", "", "", "", "", "" },
-    };
-
-    private static readonly string[] Emoji =
-    {
-        "😀", "😂", "😊", "😍", "😘", "😉", "😎",
-        "🤔", "😅", "😢", "😭", "😡", "😮", "🙏",
-        "👍", "👎", "👏", "👌", "✌️", "💪", "👋",
-        "❤️", "🔥", "🎉", "✅", "❌", "⭐", "☀️",
-    };
-
+    // Tastierino telefonico della pagina funzioni (colonne 5-7).
     private static readonly string[] Keypad = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#" };
-
-    private static IEnumerable<KeyDef> Symbols(KeyboardController c)
-    {
-        var set = c.State.SymbolSet;
-        if (set < SymbolSets.Length)
-        {
-            var symbols = SymbolSets[set];
-            for (int i = 0; i < symbols.Length; i++)
-            {
-                var symbol = symbols[i];
-                if (symbol.Length == 0) continue;   // posto libero
-                yield return new KeyDef(i / 4, i % 4, 1, symbol, SymbolSize, () => c.Text(symbol));
-            }
-            for (int i = 0; i < Keypad.Length; i++)
-            {
-                var digit = Keypad[i];
-                yield return new KeyDef(i / 3, 4 + i % 3, 1, digit, SymbolSize, () => c.Text(digit), KeyStyle.Keypad);
-            }
-        }
-        else
-        {
-            for (int i = 0; i < Emoji.Length; i++)
-            {
-                var emoji = Emoji[i];
-                yield return new KeyDef(i / 7, i % 7, 1, emoji, EmojiSize, () => c.Text(emoji));
-            }
-        }
-
-        // Colonna fissa: variante | ⌫ | ␣ | ⇄
-        yield return new KeyDef(0, 7, 1, $"{set + 1}/{KeyboardState.SymbolSetCount}", 36, c.NextSymbolSet);
-        yield return new KeyDef(1, 7, 1, Backspace, LetterSize, () => c.Key(Vk.Back));
-        yield return new KeyDef(2, 7, 1, Space, LetterSize, () => c.Key(Vk.Space));
-        yield return SwitchKey(c, 3, 7, 1);
-    }
 }

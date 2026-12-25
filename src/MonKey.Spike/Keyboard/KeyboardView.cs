@@ -44,6 +44,15 @@ internal sealed class KeyboardView : Grid
     private static readonly IBrush SuggestionBrush = Rgb(0x26, 0x2C, 0x38);
     private static readonly IBrush DimText = Rgb(0x8A, 0x92, 0xA0);
 
+    // Disegni sui tasti (mouse del touchpad): pulsante premuto arancione come il cursore virtuale,
+    // margine fra il disegno e il bordo del tasto.
+    private static readonly IBrush MouseButtonBrush = Rgb(0xFF, 0x8C, 0x00);
+    private const double IconMargin = 22;
+
+    // Emoticon a colori: il carattere di Windows con i glifi colorati (su macOS sarà "Apple Color Emoji").
+    private static readonly FontFamily EmojiFont = new("Segoe UI Emoji");
+    private const double EmojiLineHeight = 1.4;   // altezza della riga rispetto alla dimensione del carattere
+
     // Altezza della barra dei suggerimenti rispetto a una fila di tasti (circa il doppio della vecchia riga di stato).
     // Più avanti diventerà un'opzione regolabile.
     private const double SuggestionBarHeight = 0.36;
@@ -149,11 +158,22 @@ internal sealed class KeyboardView : Grid
             FontWeight = FontWeight.Medium,
             Foreground = foreground,
             TextWrapping = def.Style == KeyStyle.Suggestion ? TextWrapping.NoWrap : TextWrapping.Wrap,
+            FontFamily = def.Style == KeyStyle.Emoji ? EmojiFont : FontFamily.Default,
             TextTrimming = TextTrimming.CharacterEllipsis,
             TextAlignment = TextAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        if (def.Style == KeyStyle.Emoji)
+        {
+            // I glifi a colori escono dalla riga calcolata sulle metriche del carattere: con il taglio
+            // dei testi lunghi la parte alta viene tagliata. Un'emoticon non va mai accorciata né spezzata,
+            // e la riga più alta le lascia spazio sopra.
+            label.TextTrimming = TextTrimming.None;
+            label.TextWrapping = TextWrapping.NoWrap;
+            label.ClipToBounds = false;
+            label.LineHeight = def.FontSize * EmojiLineHeight;
+        }
         if (def.DimLength > 0)
         {
             // La parte già scritta in grigio, quella che verrà aggiunta in chiaro.
@@ -166,7 +186,7 @@ internal sealed class KeyboardView : Grid
         else label.Text = def.Label;
         var content = new Panel { IsHitTestVisible = false };
         content.Children.Add(fill);
-        content.Children.Add(label);
+        content.Children.Add(def.Icon == KeyIcon.None ? label : CreateIcon(def.Icon, foreground));
 
         var body = new Border
         {
@@ -181,6 +201,37 @@ internal sealed class KeyboardView : Grid
         SetColumn(body, def.Column);
         SetColumnSpan(body, def.Span);
         return new KeyVisual(def, body, fill, background);
+    }
+
+    /// <summary>
+    /// Mouse disegnato in un riquadro 60 x 90, ridimensionato sul tasto: contorno, divisione
+    /// dei due pulsanti e, in arancione come il cursore virtuale, il pulsante che il tasto preme.
+    /// </summary>
+    private static Control CreateIcon(KeyIcon icon, IBrush foreground)
+    {
+        var button = icon == KeyIcon.MouseRight
+            ? "M32,7 A23,23 0 0 1 53,30 V35 H32 Z"
+            : "M28,7 A23,23 0 0 0 7,30 V35 H28 Z";
+        var drawing = new Panel { Width = 60, Height = 90 };
+        drawing.Children.Add(new Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse(button),
+            Fill = MouseButtonBrush,
+        });
+        drawing.Children.Add(new Avalonia.Controls.Shapes.Path
+        {
+            // Corpo arrotondato, poi la linea fra i pulsanti e quella sotto di essi.
+            Data = Geometry.Parse("M4,30 A26,26 0 0 1 56,30 V60 A26,26 0 0 1 4,60 Z M30,4 V37 M4,37 H56"),
+            Stroke = foreground,
+            StrokeThickness = 4,
+            StrokeJoin = PenLineJoin.Round,
+        });
+        return new Viewbox
+        {
+            Child = drawing,
+            Stretch = Stretch.Uniform,
+            Margin = new Thickness(IconMargin),
+        };
     }
 
     // --- Dito: pressione, scivolamento, rilascio -----------------------------
@@ -238,7 +289,8 @@ internal sealed class KeyboardView : Grid
 
         current = key;
         if (current == null) return;
-        current.Body.Background = current.Def.Style is KeyStyle.Normal or KeyStyle.Suggestion ? HighlightBrush : current.BaseBrush;
+        current.Body.Background = current.Def.Style is KeyStyle.Normal or KeyStyle.Suggestion or KeyStyle.Emoji
+            ? HighlightBrush : current.BaseBrush;
         current.Body.BorderBrush = HighlightBorderBrush;
         if (current.Def.LongPress != null)
         {

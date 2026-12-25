@@ -55,7 +55,9 @@ internal sealed class KeyboardWindow : Window
         keys = new KeyboardController(injector, cursor, new KeyboardState(),
             new NGramPredictor(
                 FrequencyDictionary.Load(FrequencyDictionary.PathFor(PredictionLanguage)),
+                NGramDictionary.Load(NGramDictionary.PathFor(PredictionLanguage)),
                 BlockedWords.Load(BlockedWords.PathFor(PredictionLanguage)),
+                Corrections.Load(Corrections.PathFor(PredictionLanguage)),
                 learned));
         cursor.Applied += keys.ResetTyping;   // un clic sposta il cursore di testo
         PlaceOnScreen(screenIndex);

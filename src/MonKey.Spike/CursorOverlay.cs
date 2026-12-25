@@ -20,6 +20,9 @@ namespace MonKey.Spike;
 /// </remarks>
 internal sealed class CursorOverlay : Window
 {
+    // Opacità della freccia: 0,7 = 30% di trasparenza, per intravedere cosa c'è sotto.
+    private const double ArrowOpacity = 0.7;
+
     private readonly DispatcherTimer keepOnTop = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private IntPtr hwnd;
     private IntPtr eventHook;
@@ -50,6 +53,7 @@ internal sealed class CursorOverlay : Window
             RenderTransform = new ScaleTransform(1.5, 1.5),
             RenderTransformOrigin = new RelativePoint(0, 0, RelativeUnit.Absolute),
             Margin = new Thickness(1),
+            Opacity = ArrowOpacity,   // su tutta la freccia: il bordo bianco non si somma al riempimento
         };
 
         Opened += (_, _) =>

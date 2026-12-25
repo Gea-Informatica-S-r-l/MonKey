@@ -60,3 +60,7 @@ negre
 terron*
 mongoloide
 mongoloidi
+
+# Errori di codifica nei sottotitoli, illeggibili
+sã
+pilø

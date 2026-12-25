@@ -65,21 +65,24 @@ Differenze di Avalonia 12 già incontrate:
 |---|---|
 | `Program.cs` | Avvio Avalonia, `App`, argomento opzionale con l'indice dello schermo |
 | `KeyboardWindow.cs` | Finestra principale: a tutto schermo sul monitor touch, mai attiva; diagnostica e pulsante Chiudi (messi dalla vista nella barra in alto); crea predizione, touchpad e tastiera; azzera i suggerimenti a ogni clic e cambio di finestra attiva |
-| `Keyboard/KeyboardState.cs` | Stato: pagina visibile, variante Symbol, modificatori (`Off`/`Once`/`Locked`), Fn; evento `Changed` |
+| `Keyboard/KeyboardState.cs` | Stato: pagina visibile, sottopagina 1/2-2/2 (simboli, emoticon), modificatori (`Off`/`Once`/`Locked`), Fn; evento `Changed` |
 | `Keyboard/KeyboardController.cs` | Cosa fa ogni tasto: applica i modificatori, invia, aggiorna lo stato e il buffer di scrittura; suggerimenti (con le maiuscole giuste) e loro accettazione; clic del mouse sulla punta del cursore virtuale |
 | `Keyboard/KeyboardLayouts.cs` | Le pagine come elenchi dichiarativi di `KeyDef` (riga, colonna, larghezza, etichetta, azione, stile). **Per spostare un tasto si cambia qui** |
 | `Keyboard/KeyboardView.cs` | Barra dei suggerimenti in alto (colonne 1–6 suggerimenti, 7–8 diagnostica e Chiudi) sopra la griglia 8 × 4; ridisegna la pagina a ogni cambio di stato (dopo il click, via `Dispatcher.Post`); nella pagina touchpad mette il touchpad sulle colonne 1–7. Segue il dito: evidenziazione, scivolamento, digitazione al rilascio, pressione prolungata con riempimento |
 | `Prediction/IWordPredictor.cs` | Interfaccia della predizione, per poterla sostituire (es. un piccolo modello ONNX) |
-| `Prediction/NGramPredictor.cs` | Predizione a n-grammi senza dipendenze: dizionario di frequenza più parole dell'utente in un vocabolario ordinato per il completamento, bigrammi e trigrammi per la parola successiva, apprendimento personale salvato in `%LOCALAPPDATA%\MonKey\prediction.txt` |
+| `Prediction/NGramPredictor.cs` | Predizione a n-grammi senza dipendenze: dizionario di frequenza più parole dell'utente in un vocabolario ordinato per il completamento, bigrammi e trigrammi per la parola successiva (di partenza da Tatoeba e dell'utente), apprendimento personale salvato in `%LOCALAPPDATA%\MonKey\prediction.txt`. Ordine a tre livelli: ciò che l'utente ha scritto dopo le parole precedenti (anche una volta), poi ciò che le segue in Tatoeba, poi la frequenza generica |
+| `Prediction/NGramDictionary.cs` | Legge le coppie e terne di partenza `Dictionaries/<lingua>.ngrams.tsv` (`it`: 175.000 coppie e 216.000 terne dalle frasi di Tatoeba, CC BY 2.0 FR). Caricamento ~1,3 s e ~86 MB in Debug |
 | `Prediction/FrequencyDictionary.cs` | Legge un dizionario di frequenza `Dictionaries/<lingua>.tsv` |
+| `Prediction/Corrections.cs` | Correzioni degli accenti, da `Dictionaries/<lingua>.corrections.tsv` (736 coppie per l'italiano, controllate a mano, più 3 errori di codifica dei sottotitoli): la forma sbagliata si conta come la giusta nel dizionario e nelle parole apprese; scritta per intero, si vede suggerita la giusta, e accettandola si cancella la parte diversa |
 | `Prediction/BlockedWords.cs` | Parole mai proposte, da `Dictionaries/<lingua>.blocked.txt` (`*` finale = prefisso) |
 | `Dictionaries/` | Un dizionario per lingua, TSV `word<TAB>count` (formato e fonti in `SOURCES.md`). `it.tsv`: 49.070 parole da FrequencyWords (OpenSubtitles 2018), CC BY-SA 4.0. Copiati accanto all'eseguibile |
 | `tools/Convert-FrequencyWords.ps1` (nella radice del repository) | Converte una lista di FrequencyWords nel formato dei dizionari: per aggiungere una lingua |
+| `tools/Build-TatoebaNGrams.py` | Genera `<lingua>.ngrams.tsv` dalle frasi di Tatoeba (Python, `python -I`); i filtri dei nomi di repertorio e delle serie generate sono pensati per l'italiano |
 | `Prediction/TypingBuffer.cs` | Ciò che MonKey ha scritto dall'ultimo azzeramento: parola in corso, parole precedenti della frase; apprende ogni parola finita |
-| `SplashView.cs` | Splash all'avvio, pannello sopra la tastiera nella stessa finestra (non ruba il fuoco): riquadro chiaro con angoli arrotondati, un terzo dello schermo, centrato sulla tastiera velata; dentro scritta MonKey in alto a sinistra, scimmietta al centro, logo Gea in basso a destra. 2 s, poi sfuma; un tocco la salta |
+| `SplashView.cs` | Splash all'avvio, pannello sopra la tastiera nella stessa finestra (non ruba il fuoco): riquadro chiaro con angoli arrotondati, un terzo dello schermo, centrato sulla tastiera velata; dentro scritta MonKey in alto a sinistra, scimmietta al centro, logo Gea in basso a destra. 4 s, poi sfuma; un tocco la salta |
 | `Assets/` | Immagini incluse nell'eseguibile (`AvaloniaResource`): `Logo.png`, `MonKeyName.png`, `Gea.png`, ritagliate dai margini trasparenti degli originali in `img/` |
 | `TouchpadArea.cs` | Area touchpad: 1 dito sposta, tocco = clic, 2 dita scorrono, tocco a 2 dita = clic destro. Ignora il mouse |
-| `CursorOverlay.cs` | Il cursore virtuale disegnato: freccia arancione in una finestrella trasparente, topmost, trasparente ai clic |
+| `CursorOverlay.cs` | Il cursore virtuale disegnato: freccia arancione trasparente al 30% (`ArrowOpacity`) in una finestrella trasparente, topmost, trasparente ai clic |
 | `Input/VirtualCursor.cs` | Posizione del cursore virtuale, sempre fuori dallo schermo della tastiera |
 | `Input/WindowsInputInjector.cs` | `SendInput`: testo Unicode, combinazioni di tasti virtuali (enum `Vk`), mouse, rotellina |
 | `Native/Win32.cs` | Dichiarazioni P/Invoke |
@@ -123,7 +126,7 @@ Differenze di Avalonia 12 già incontrate:
 
 Sopra la griglia c'è una **barra bassa** (circa 0,36 dell'altezza di una fila, ~14 mm sul 16"):
 
-- colonne 1–6: **3 suggerimenti** larghi due colonne; la parte già scritta è in grigio. Un tocco completa la parola e aggiunge uno spazio; seguono la stessa regola dei tasti (rilascio, scivolamento). Compaiono solo nelle pagine di scrittura (lettere e simboli rapidi): nelle altre la barra resta vuota, così i tasti non cambiano altezza;
+- colonne 1–6: **3 suggerimenti** larghi due colonne; la parte già scritta è in grigio. Un tocco completa la parola e aggiunge uno spazio, che si toglie da solo se il tasto successivo è `. , ; : ! ? )`; seguono la stessa regola dei tasti (rilascio, scivolamento). Compaiono solo nelle pagine di scrittura (lettere e simboli rapidi): nelle altre la barra resta vuota, così i tasti non cambiano altezza;
 - colonne 7–8: diagnostica in piccolo (finestra attiva, mouse dal tocco, cursore virtuale, modificatori) e Chiudi.
 
 La griglia è di **8 colonne × 4 file** a tutto schermo. Il tasto **⇄** sta sempre in fondo a destra:
@@ -137,18 +140,20 @@ La griglia è di **8 colonne × 4 file** a tutto schermo. Il tasto **⇄** sta s
 - ultima fila: `Y Z Symbol ␣(2) ⌫ ↵ ⇄`; Symbol apre i simboli rapidi (Del sta nella pagina funzioni);
 - le lettere sono minuscole e diventano maiuscole sui tasti quando Caps è attivo.
 
-**Simboli rapidi** (tasto Symbol della pagina lettere): stesso layout delle lettere, i 26 simboli più usati nei posti di a–z, una fila per tipo:
+**Simboli** (tasto Symbol della pagina lettere): stesso layout delle lettere, due sottopagine da 26 nei posti di a–z, una fila per tipo:
 
 ```
-.  ,  ?  !  :  ;  '  "
-(  )  [  ]  -  _  /  \
-+  =  *  %  <  >  &  #
-@  €  ABC  ␣(2)  ⌫  ↵  ⇄
+1/2:  .  ,  ?  !  :  ;  '  "        2/2:  +  =  *  %  <  >  &  #
+      (  )  [  ]  -  _  /  \              {  }  $  £  |  ~  ^  `
+      è  é  à  ò  ù  ì  ç  °              «  »  §  …  –  ×  ÷  ±
+      @  €  1/2  ␣(2)  ⌫  ↵  ⇄            ²  ³  2/2  ␣(2)  ⌫  ↵  ⇄
 ```
 
-Dopo un simbolo la tastiera torna da sola alle lettere; ␣, ⌫ e ↵ invece restano sulla pagina. ABC sta dove nelle lettere c'è Symbol: si torna alle lettere toccando lo stesso punto (o con ⇄). Accentate, simboli rari ed emoticon restano nella pagina Symbol a 4 varianti.
+- le accentate stanno nella 1/2 per chi scrive in italiano; con Caps diventano maiuscole (È, À, ...);
+- il tasto `1/2` / `2/2` sta dove nelle lettere c'è Symbol e cambia sottopagina; si riparte sempre da 1/2;
+- dopo un simbolo la tastiera torna da sola alle lettere; ␣, ⌫ e ↵ invece restano sulla pagina; alle lettere si torna anche con ⇄.
 
-**Touchpad** (pressione prolungata su ⇄): occupa le colonne 1–7. Ultima colonna, dall'alto: `Right click`, `Left click`, un posto **libero apposta** che separa i clic da ⇄, poi ⇄. I clic partono sulla punta del cursore virtuale.
+**Touchpad** (pressione prolungata su ⇄): occupa le colonne 1–7. Ultima colonna, dall'alto: clic destro, clic sinistro, un posto **libero apposta** che separa i clic da ⇄, poi ⇄. I due tasti di clic mostrano un mouse disegnato in vettoriale (`KeyIcon`), con il pulsante da premere in arancione come il cursore virtuale. I clic partono sulla punta del cursore virtuale.
 
 **Pagina 2, funzioni** (32 tasti singoli, come le altre pagine):
 
@@ -160,8 +165,8 @@ Ctrl | ←     | ↓   | →      | * | 0 | # | ⇄
 ```
 
 - colonne 1–4 disposte come su un PC: prima colonna Esc, Tab, Caps, Ctrl; frecce a T rovesciata in basso, Home ed End ai lati di ↑;
-- colonne 5–7: lo stesso tastierino della pagina Symbol, nella stessa posizione; con un modificatore attivo le cifre partono come combinazione (Ctrl, poi 1 = Ctrl+1);
-- colonna 8 fissa: Symbol, ⌫, ↵, ⇄.
+- colonne 5–7: tastierino telefonico; con un modificatore attivo le cifre partono come combinazione (Ctrl, poi 1 = Ctrl+1);
+- colonna 8 fissa: 😀 (apre le emoticon), ⌫, ↵, ⇄.
 
 - **Caps, Ctrl, Alt e Alt Gr sono agganciati**, perché chi ha difficoltà motorie non può tenere premuti due tasti insieme:
   - primo tocco: attivi per il tasto successivo (blu), e la tastiera torna alle lettere;
@@ -171,16 +176,10 @@ Ctrl | ←     | ↓   | →      | * | 0 | # | ⇄
 - Alt Gr si invia come Alt destro (`VK_RMENU`).
 - **Fn** trasforma il tastierino in F1–F12 e Home/End in PgUp/PgDn. Resta evidenziato (blu) finché è attivo; un secondo tocco lo spegne, e si spegne da solo dopo un tasto F.
 
-**Pagina 3, Symbol** (tasto Symbol della pagina funzioni), in 4 varianti scelte col tasto in alto a destra (`1/4` … `4/4`):
+**Pagina 3, emoticon** (tasto 😀 della pagina funzioni): due sottopagine da 28 emoticon sulle colonne 1–7, disegnate a colori (carattere `Segoe UI Emoji`, stile `KeyStyle.Emoji`):
 
-- colonne 1–4: 16 simboli che cambiano con la variante:
-  - 1/4 scrittura comune;
-  - 2/4 trattini, barre, parentesi e operatori;
-  - 3/4 ``$ £ ° § | ~ ^ ` ç``, con **7 posti lasciati liberi apposta**;
-- colonne 5–7: tastierino telefonico fisso, `123 / 456 / 789 / *0#`;
-- colonna 8, fissa: variante, ⌫, ␣, ⇄;
-- 4/4: 28 emoticon sulle colonne 1–7, senza tastierino;
-- la pagina resta aperta finché non si tocca ⇄.
+- colonna 8, fissa: `1/2` / `2/2`, ⌫, ␣, ⇄;
+- la pagina resta aperta dopo un'emoticon (spesso se ne mettono più di una), finché non si tocca ⇄.
 
 ## Convenzioni
 
