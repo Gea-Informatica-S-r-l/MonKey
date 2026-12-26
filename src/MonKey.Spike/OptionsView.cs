@@ -42,6 +42,40 @@ internal sealed class OptionsView : Grid
     private const double SpeedSize = 40;
     private const double VersionSize = 36;
     private const double DotSize = 18;           // punto arancione dell'aggiornamento
+    private const double CaptionSize = 22;       // testi guida
+    private const double CaptionGap = 10;        // fra testo guida e icona
+    // Testi guida sopra le icone dei tasti e delle righe (in maiuscolo). Spiegano i comandi senza sostituirli:
+    // le icone restano. Con le altre lingue verranno dal file della lingua.
+    private const string VoiceText = "Voce";
+    private const string KeyboardText = "Tastiera";
+    private const string InfoText = "Informazioni";
+    private const string SystemText = "Sistema";
+    private const string DoneText = "Fatto";
+    private const string NextText = "Avanti";               // ✓ nel passo voce del primo avvio
+    private const string VolumeText = "Volume";
+    private const string SpeedText = "Velocità";
+    private const string QuieterText = "Più piano";
+    private const string LouderText = "Più forte";
+    private const string TryText = "Prova";
+    private const string WindowsVoiceText = "Voce di Windows";
+    private const string BarText = "Barra dei suggerimenti";
+    private const string LowerText = "Più bassa";
+    private const string HigherText = "Più alta";
+    private const string SetupRowText = "Configurazione";
+    private const string SetupAgainText = "Rifai la configurazione";
+    private const string AutoCheckText = "Controllo aggiornamenti";
+    private const string OnText = "Attivo";
+    private const string OffText = "Spento";
+    private const string VersionText = "Versione";
+    private const string InstalledText = "Installata";
+    private const string UpdateText = "Aggiorna";
+    private const string RetryText = "Riprova";
+    private const string DownloadingText = "Scaricamento";
+    private const string VerifyingText = "Controllo";
+    private const string SearchingText = "Ricerca";
+    private const string SearchText = "Cerca ora";
+    private const string UpToDateText = "Aggiornato";
+
     // Frase della prova della voce. È contenuto, non un comando: con le altre lingue verrà dal file della lingua.
     private const string TrySentence = "Ciao, questa è la mia voce.";
 
@@ -126,13 +160,13 @@ internal sealed class OptionsView : Grid
         Place(header, 0, 7, 1);
 
         if (firstRun)
-            Place(IconText(Icons.Volume, TabIconSize, DimText), 1, 0, 1);   // solo per dire di che passo si tratta
+            Place(Cap(VoiceText, IconText(Icons.Volume, TabIconSize, DimText), DimText), 1, 0, 1);   // solo per dire di che passo si tratta
         else
         {
-            AddTab(Tab.Voice, Icons.Volume, 1);
-            AddTab(Tab.Keyboard, Icons.Keyboard, 2);
+            AddTab(Tab.Voice, Icons.Volume, VoiceText, 1);
+            AddTab(Tab.Keyboard, Icons.Keyboard, KeyboardText, 2);
             // Info non è una scheda: apre la pagina About sopra le opzioni.
-            AddKey(IconText(Icons.Info, TabIconSize, LightText), KeyBrush, openAbout, 3, 0);
+            AddKey(Cap(InfoText, IconText(Icons.Info, TabIconSize, LightText)), KeyBrush, openAbout, 3, 0);
             if (updater != null) AddSystemTab();
         }
 
@@ -140,14 +174,14 @@ internal sealed class OptionsView : Grid
         if (tab == Tab.Keyboard) BuildKeyboardTab();
         if (tab == Tab.System) BuildSystemTab();
 
-        AddKey(IconText(Icons.Check, ActionIconSize, Brushes.Black), DoneBrush, close, 4, 7);
+        AddKey(Cap(firstRun ? NextText : DoneText, IconText(Icons.Check, ActionIconSize, Brushes.Black), Brushes.Black), DoneBrush, close, 4, 7);
     }
 
     /// <summary>Scheda sistema, in basso nella colonna 1, con il punto arancione se c'è un aggiornamento.</summary>
     private void AddSystemTab()
     {
         var content = new Grid();
-        content.Children.Add(IconText(Icons.System, TabIconSize, LightText));
+        content.Children.Add(Cap(SystemText, IconText(Icons.System, TabIconSize, LightText)));
         if (updater!.HasNews) content.Children.Add(Dot());
         AddKey(content, tab == Tab.System ? SelectedTabBrush : KeyBrush, () => { tab = Tab.System; Build(); }, 4, 0);
     }
@@ -172,50 +206,51 @@ internal sealed class OptionsView : Grid
     private void BuildSystemTab()
     {
         var u = updater!;
-        Place(IconText(Icons.Refresh, ActionIconSize, DimText), 1, 1, 1);
+        Place(Cap(SetupRowText, IconText(Icons.Refresh, ActionIconSize, DimText), DimText), 1, 1, 1);
         if (setupAgain != null)
-            AddKey(IconText(Icons.Refresh, ActionIconSize, LightText), KeyBrush, setupAgain, 1, 2, 2);
+            AddKey(Cap(SetupAgainText, IconText(Icons.Refresh, ActionIconSize, LightText)), KeyBrush, setupAgain, 1, 2, 2);
 
-        Place(IconText(Icons.Globe, ActionIconSize, DimText), 2, 1, 1);
+        Place(Cap(AutoCheckText, IconText(Icons.Globe, ActionIconSize, DimText), DimText), 2, 1, 1);
         bool check = settings.CheckUpdates ?? u.CheckByDefault;
         if (u.Enabled)
         {
-            AddKey(IconText(Icons.Check, ActionIconSize, LightText), check ? SelectedChoiceBrush : KeyBrush,
+            AddKey(Cap(OnText, IconText(Icons.Check, ActionIconSize, LightText)), check ? SelectedChoiceBrush : KeyBrush,
                 () => settings.CheckUpdates = true, 2, 2, 2);
-            AddKey(IconText(Icons.Close, ActionIconSize, LightText), !check ? SelectedChoiceBrush : KeyBrush,
+            AddKey(Cap(OffText, IconText(Icons.Close, ActionIconSize, LightText)), !check ? SelectedChoiceBrush : KeyBrush,
                 () => settings.CheckUpdates = false, 2, 4, 2);
         }
         else
         {
-            Place(Body(IconText(Icons.Check, ActionIconSize, DimText), SuggestionBrush), 2, 2, 2);
-            Place(Body(IconText(Icons.Close, ActionIconSize, DimText), SuggestionBrush), 2, 4, 2);
+            Place(Body(Cap(OnText, IconText(Icons.Check, ActionIconSize, DimText), DimText), SuggestionBrush), 2, 2, 2);
+            Place(Body(Cap(OffText, IconText(Icons.Close, ActionIconSize, DimText), DimText), SuggestionBrush), 2, 4, 2);
         }
 
-        Place(IconText(Icons.Tag, ActionIconSize, DimText), 3, 1, 1);
-        Place(Body(Label(u.CurrentVersion.ToString(3), VersionSize, LightText), SuggestionBrush), 3, 2, 2);
+        Place(Cap(VersionText, IconText(Icons.Tag, ActionIconSize, DimText), DimText), 3, 1, 1);
+        Place(Body(Cap(InstalledText, Label(u.CurrentVersion.ToString(3), VersionSize, LightText)), SuggestionBrush), 3, 2, 2);
         if (!u.Enabled) return;
         if (u.AvailableVersion != null) Place(IconText(Icons.Forward, ActionIconSize, DimText), 3, 4, 1);
         var newVersion = u.AvailableVersion?.ToString(3) ?? "";
         switch (u.State)
         {
             case UpdateState.Available:
-                AddKey(IconWithText(Icons.Download, newVersion, Brushes.Black), DoneBrush, () => _ = u.InstallAsync(), 3, 5, 2);
+                AddKey(Cap(UpdateText, IconWithText(Icons.Download, newVersion, Brushes.Black), Brushes.Black), DoneBrush, () => _ = u.InstallAsync(), 3, 5, 2);
                 break;
             case UpdateState.Failed when u.AvailableVersion != null:
-                AddKey(IconWithText(Icons.Warning, newVersion, Brushes.Black), DoneBrush, () => _ = u.InstallAsync(), 3, 5, 2);
+                AddKey(Cap(RetryText, IconWithText(Icons.Warning, newVersion, Brushes.Black), Brushes.Black), DoneBrush, () => _ = u.InstallAsync(), 3, 5, 2);
                 break;
             case UpdateState.Downloading:
-                Place(Body(ProgressFill(u.Progress), SuggestionBrush), 3, 5, 2);
+                Place(Body(Cap(DownloadingText, ProgressFill(u.Progress)), SuggestionBrush), 3, 5, 2);
                 break;
             case UpdateState.Verifying:
-                Place(Body(IconText(Icons.Shield, ActionIconSize, LightText), SuggestionBrush), 3, 5, 2);
+                Place(Body(Cap(VerifyingText, IconText(Icons.Shield, ActionIconSize, LightText)), SuggestionBrush), 3, 5, 2);
                 break;
             case UpdateState.Checking:
-                Place(Body(Label("…", VersionSize, LightText), SuggestionBrush), 3, 5, 2);
+                Place(Body(Cap(SearchingText, Label("…", VersionSize, LightText)), SuggestionBrush), 3, 5, 2);
                 break;
             default:   // mai controllato, già aggiornato, controllo non riuscito: un tocco cerca adesso
                 var icon = u.State switch { UpdateState.UpToDate => Icons.Check, UpdateState.Failed => Icons.Warning, _ => Icons.Search };
-                AddKey(IconText(icon, ActionIconSize, LightText), KeyBrush, () => _ = u.CheckAsync(), 3, 5, 2);
+                var caption = u.State switch { UpdateState.UpToDate => UpToDateText, UpdateState.Failed => RetryText, _ => SearchText };
+                AddKey(Cap(caption, IconText(icon, ActionIconSize, LightText)), KeyBrush, () => _ = u.CheckAsync(), 3, 5, 2);
                 break;
         }
     }
@@ -232,7 +267,7 @@ internal sealed class OptionsView : Grid
     /// <summary>Scaricamento: il tasto si riempie da sinistra, con la percentuale.</summary>
     private static Control ProgressFill(double progress)
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions($"{Math.Max(progress, 0.001).ToString(System.Globalization.CultureInfo.InvariantCulture)}*,{Math.Max(1 - progress, 0.001).ToString(System.Globalization.CultureInfo.InvariantCulture)}*") };
+        var grid = new Grid { Height = ActionIconSize, Margin = new Thickness(12, 0), ColumnDefinitions = new ColumnDefinitions($"{Math.Max(progress, 0.001).ToString(System.Globalization.CultureInfo.InvariantCulture)}*,{Math.Max(1 - progress, 0.001).ToString(System.Globalization.CultureInfo.InvariantCulture)}*") };
         grid.Children.Add(new Border { Background = StepOnBrush, CornerRadius = new CornerRadius(10) });
         var percent = Label($"{(int)(progress * 100)}%", VersionSize, LightText);
         SetColumnSpan(percent, 2);
@@ -240,8 +275,8 @@ internal sealed class OptionsView : Grid
         return grid;
     }
 
-    private void AddTab(Tab which, string icon, int row) =>
-        AddKey(IconText(icon, TabIconSize, LightText), which == tab ? SelectedTabBrush : KeyBrush,
+    private void AddTab(Tab which, string icon, string caption, int row) =>
+        AddKey(Cap(caption, IconText(icon, TabIconSize, LightText)), which == tab ? SelectedTabBrush : KeyBrush,
             () => { tab = which; Build(); }, row, 0);
 
     /// <summary>
@@ -263,12 +298,12 @@ internal sealed class OptionsView : Grid
         }
         AddSystemVoiceKey(column);
 
-        Place(IconText(Icons.Volume, ActionIconSize, DimText), 2, 1, 1);
-        AddKey(IconText(Icons.Remove, ActionIconSize, LightText), KeyBrush, () => settings.Volume--, 2, 2);
+        Place(Cap(VolumeText, IconText(Icons.Volume, ActionIconSize, DimText), DimText), 2, 1, 1);
+        AddKey(Cap(QuieterText, IconText(Icons.Remove, ActionIconSize, LightText)), KeyBrush, () => settings.Volume--, 2, 2);
         Place(Body(Steps(Settings.MinVolume, Settings.MaxVolume, 1, settings.Volume), SuggestionBrush), 2, 3, 4);
-        AddKey(IconText(Icons.Add, ActionIconSize, LightText), KeyBrush, () => settings.Volume++, 2, 7);
+        AddKey(Cap(LouderText, IconText(Icons.Add, ActionIconSize, LightText)), KeyBrush, () => settings.Volume++, 2, 7);
 
-        Place(IconText(Icons.Speed, ActionIconSize, DimText), 3, 1, 1);
+        Place(Cap(SpeedText, IconText(Icons.Speed, ActionIconSize, DimText), DimText), 3, 1, 1);
         column = 2;
         foreach (var s in Settings.SpeedChoices)
         {
@@ -276,7 +311,7 @@ internal sealed class OptionsView : Grid
                 s == settings.Speed ? SelectedChoiceBrush : KeyBrush, () => settings.Speed = s, 3, column);
             column++;
         }
-        AddKey(IconText(Icons.Play, ActionIconSize, LightText), KeyBrush, () => speech.Speak(TrySentence), 3, 5, 3);
+        AddKey(Cap(TryText, IconText(Icons.Play, ActionIconSize, LightText)), KeyBrush, () => speech.Speak(TrySentence), 3, 5, 3);
     }
 
     /// <summary>
@@ -301,9 +336,9 @@ internal sealed class OptionsView : Grid
         label.Inlines!.Add(new Run(Icons.Computer) { FontFamily = Icons.Font });
         if (name.Length > 0) label.Inlines.Add(new Run("  " + name));
         if (voices.Count == 0)
-            Place(Body(label, SuggestionBrush), 1, column, 2);
+            Place(Body(Cap(WindowsVoiceText, label, DimText), SuggestionBrush), 1, column, 2);
         else
-            AddKey(label, selected >= 0 ? SelectedChoiceBrush : KeyBrush,
+            AddKey(Cap(WindowsVoiceText, label), selected >= 0 ? SelectedChoiceBrush : KeyBrush,
                 () => settings.Voice = voices[(selected + 1) % voices.Count].Id, 1, column, 2);
     }
 
@@ -315,13 +350,13 @@ internal sealed class OptionsView : Grid
             Place(Body(Label(SampleWord, SampleSize * scale, LightText), SuggestionBrush), 0, slot * 2, 2);
 
         var arrow = Label("↕", ActionIconSize, DimText);
-        Place(arrow, 1, 1, 1);
+        Place(Cap(BarText, arrow, DimText), 1, 1, 1);
 
-        AddKey(IconText(Icons.Remove, ActionIconSize, LightText), KeyBrush,
+        AddKey(Cap(LowerText, IconText(Icons.Remove, ActionIconSize, LightText)), KeyBrush,
             () => settings.SuggestionBarHeight -= Settings.SuggestionBarHeightStep, 1, 2);
         Place(Body(Steps(Settings.MinSuggestionBarHeight, Settings.MaxSuggestionBarHeight,
             Settings.SuggestionBarHeightStep, settings.SuggestionBarHeight), SuggestionBrush), 1, 3, 4);
-        AddKey(IconText(Icons.Add, ActionIconSize, LightText), KeyBrush,
+        AddKey(Cap(HigherText, IconText(Icons.Add, ActionIconSize, LightText)), KeyBrush,
             () => settings.SuggestionBarHeight += Settings.SuggestionBarHeightStep, 1, 7);
     }
 
@@ -344,6 +379,29 @@ internal sealed class OptionsView : Grid
             row.Children.Add(cell);
         }
         return row;
+    }
+
+    /// <summary>Testo guida in maiuscolo sopra il contenuto di un tasto o di una riga (icona, nome, barra).</summary>
+    private static Control Cap(string caption, Control content, IBrush? foreground = null)
+    {
+        var panel = new StackPanel
+        {
+            Spacing = CaptionGap,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(KeyGap, 0),
+            IsHitTestVisible = false,
+        };
+        panel.Children.Add(new TextBlock
+        {
+            Text = caption.ToUpper(System.Globalization.CultureInfo.GetCultureInfo("it-IT")),
+            FontSize = CaptionSize,
+            FontWeight = FontWeight.Medium,
+            Foreground = foreground ?? LightText,
+            TextAlignment = TextAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        panel.Children.Add(content);
+        return panel;
     }
 
     private void AddKey(Control content, IBrush brush, Action action, int row, int column, int span = 1)
