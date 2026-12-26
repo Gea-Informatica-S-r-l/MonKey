@@ -93,22 +93,4 @@ internal sealed class KeyboardState
             if (modifiers[m] == ModifierState.Once) { modifiers[m] = ModifierState.Off; changed = true; }
         if (changed) Changed?.Invoke();
     }
-
-    /// <summary>Testo per la riga di stato, es. "Ctrl (1 tasto), Caps (bloccato)".</summary>
-    public string DescribeModifiers()
-    {
-        var active = modifiers.Where(kv => kv.Value != ModifierState.Off)
-            .Select(kv => $"{Label(kv.Key)} ({(kv.Value == ModifierState.Once ? "1 tasto" : "bloccato")})")
-            .ToList();
-        return active.Count == 0 ? "nessuno" : string.Join(", ", active);
-    }
-
-    public static string Label(Modifier m) => m switch
-    {
-        Modifier.Caps => "Caps",
-        Modifier.Ctrl => "Ctrl",
-        Modifier.Alt => "Alt",
-        Modifier.AltGr => "Alt Gr",
-        _ => m.ToString(),
-    };
 }

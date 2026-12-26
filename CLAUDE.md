@@ -64,11 +64,11 @@ Differenze di Avalonia 12 già incontrate:
 | File | Responsabilità |
 |---|---|
 | `Program.cs` | Avvio Avalonia, `App`, argomento opzionale con l'indice dello schermo |
-| `KeyboardWindow.cs` | Finestra principale: a tutto schermo sul monitor touch, mai attiva; diagnostica e pulsante Chiudi (messi dalla vista nella barra in alto); crea predizione, touchpad e tastiera; azzera i suggerimenti a ogni clic e cambio di finestra attiva |
+| `KeyboardWindow.cs` | Finestra principale: a tutto schermo sul monitor touch, mai attiva; ⚙ (opzioni) e ✕ (chiudi, rosso), metà colonna ciascuno, messi dalla vista nella barra in alto; apre opzioni e conferma della chiusura come pannelli sopra la tastiera; crea predizione, touchpad e tastiera; azzera i suggerimenti a ogni clic e cambio di finestra attiva |
 | `Keyboard/KeyboardState.cs` | Stato: pagina visibile, sottopagina 1/2-2/2 (simboli, emoticon), modificatori (`Off`/`Once`/`Locked`), Fn, modalità lente; evento `Changed` |
 | `Keyboard/KeyboardController.cs` | Cosa fa ogni tasto: applica i modificatori, invia, aggiorna lo stato e il buffer di scrittura; suggerimenti (con le maiuscole giuste) e loro accettazione; clic del mouse sulla punta del cursore virtuale |
 | `Keyboard/KeyboardLayouts.cs` | Le pagine come elenchi dichiarativi di `KeyDef` (riga, colonna, larghezza, etichetta, azione, stile). **Per spostare un tasto si cambia qui** |
-| `Keyboard/KeyboardView.cs` | Barra in alto (colonne 1–6 suggerimenti, 7 lente, 8 diagnostica e Chiudi), mai ingrandita, sopra una finestra ritagliata con la griglia 8 × 4; ridisegna la pagina a ogni cambio di stato (dopo il click, via `Dispatcher.Post`); nella pagina touchpad mette il touchpad sulle colonne 1–7. Segue il dito: evidenziazione, scivolamento, digitazione al rilascio, pressione prolungata con riempimento. Lente: ingrandimento attorno al dito fermo, scorrimento ai bordi, ✕ per annullare (costanti `Lens*` in cima al file) |
+| `Keyboard/KeyboardView.cs` | Barra in alto (colonne 1–6 suggerimenti, 7 lente, 8 ⚙ e ✕), mai ingrandita, alta quanto dice `Settings` (i caratteri della barra seguono l'altezza), sopra una finestra ritagliata con la griglia 8 × 4; ridisegna la pagina a ogni cambio di stato (dopo il click, via `Dispatcher.Post`); nella pagina touchpad mette il touchpad sulle colonne 1–7. Segue il dito: evidenziazione, scivolamento, digitazione al rilascio, pressione prolungata con riempimento. Lente: ingrandimento attorno al dito fermo, scorrimento ai bordi, ✕ per annullare (costanti `Lens*` in cima al file) |
 | `Prediction/IWordPredictor.cs` | Interfaccia della predizione, per poterla sostituire (es. un piccolo modello ONNX) |
 | `Prediction/NGramPredictor.cs` | Predizione a n-grammi senza dipendenze: dizionario di frequenza più parole dell'utente in un vocabolario ordinato per il completamento, bigrammi e trigrammi per la parola successiva (di partenza da Tatoeba e dell'utente), apprendimento personale salvato in `%LOCALAPPDATA%\MonKey\prediction.txt`. Ordine a tre livelli: ciò che l'utente ha scritto dopo le parole precedenti (anche una volta), poi ciò che le segue in Tatoeba, poi la frequenza generica |
 | `Prediction/NGramDictionary.cs` | Legge le coppie e terne di partenza `Dictionaries/<lingua>.ngrams.tsv` (`it`: 175.000 coppie e 216.000 terne dalle frasi di Tatoeba, CC BY 2.0 FR). Caricamento ~1,3 s e ~86 MB in Debug |
@@ -81,14 +81,15 @@ Differenze di Avalonia 12 già incontrate:
 | `Prediction/TypingBuffer.cs` | Ciò che MonKey ha scritto dall'ultimo azzeramento: parola in corso, parole precedenti della frase; apprende ogni parola finita |
 | `SplashView.cs` | Splash all'avvio, pannello sopra la tastiera nella stessa finestra (non ruba il fuoco): riquadro chiaro con angoli arrotondati, un terzo dello schermo, centrato sulla tastiera velata; dentro scritta MonKey in alto a sinistra, scimmietta al centro, logo Gea in basso a destra. 4 s, poi sfuma; un tocco la salta |
 | `Settings.cs` | Opzioni dell'utente in `%LOCALAPPDATA%\MonKey\settings.json` (JSON, nomi camelCase), salvate a ogni modifica con evento `Changed`; file mancante o rovinato = predefiniti, valori fuori dai limiti riportati dentro. Oggi: altezza della barra dei suggerimenti (0,28–0,8 di una fila, predefinita 0,36), che la vista applica subito |
-| `CloseConfirmView.cs` | Conferma della chiusura (pulsante Chiudi): pannello sopra la tastiera velata, nella stessa finestra; due tasti grandi, Chiudi rosso a sinistra e Annulla a destra (sotto il dito che ha appena toccato Chiudi, così un doppio tocco annulla); partono al rilascio sullo stesso tasto |
+| `OptionsView.cs` | Pagina opzioni (⚙): pannello che copre la tastiera nella stessa finestra, striscia alta quanto la barra più griglia 8 × 4 allineata ai tasti; colonna 1 quattro tab a sola icona (voce, frasi, tastiera, info), ✓ arancione dove sulla tastiera c'è ⇄. I tasti seguono il dito come sulla tastiera (scivolamento, rilascio, annullamento uscendo). Pronta solo la scheda tastiera: altezza della barra con − / + e barra a gradini, la striscia in alto fa da anteprima con tre suggerimenti "Abc" |
+| `Icons.cs` | Glifi delle icone dei comandi (⚙, ✕, ✓, −, +, tab) dal carattere Segoe Fluent Icons / Segoe MDL2 Assets; su macOS servirà un'altra fonte |
+| `CloseConfirmView.cs` | Conferma della chiusura (✕ nella barra): pannello sopra la tastiera velata, nella stessa finestra; due tasti grandi, Chiudi rosso a sinistra e Annulla a destra (sotto il dito che ha appena toccato ✕, così un doppio tocco annulla); partono al rilascio sullo stesso tasto |
 | `Assets/` | Immagini incluse nell'eseguibile (`AvaloniaResource`): `Logo.png`, `MonKeyName.png`, `Gea.png`, ritagliate dai margini trasparenti degli originali in `img/` |
 | `TouchpadArea.cs` | Area touchpad: 1 dito sposta, tocco = clic, 2 dita scorrono, tocco a 2 dita = clic destro. Ignora il mouse |
 | `CursorOverlay.cs` | Il cursore virtuale disegnato: freccia arancione trasparente al 30% (`ArrowOpacity`) in una finestrella trasparente, topmost, trasparente ai clic |
 | `Input/VirtualCursor.cs` | Posizione del cursore virtuale, sempre fuori dallo schermo della tastiera |
 | `Input/WindowsInputInjector.cs` | `SendInput`: testo Unicode, combinazioni di tasti virtuali (enum `Vk`), mouse, rotellina |
 | `Native/Win32.cs` | Dichiarazioni P/Invoke |
-| `Native/ForegroundInfo.cs` | Diagnostica: finestra attiva, elevazione del suo processo, posizione del cursore |
 
 ## Decisioni tecniche (e perché)
 
@@ -99,7 +100,7 @@ Differenze di Avalonia 12 già incontrate:
    Tutti i pulsanti hanno `Focusable = false`.
 2. **Il tocco non deve diventare mouse.** Avalonia riceve il tocco come `WM_POINTER*`; se un evento non risulta gestito lo passa a `DefWindowProc`, e Windows lo trasforma in mouse spostando il cursore sul 16".
    - La finestra registra handler di bubble con `handledEventsToo` che marcano gestito ogni evento non-mouse.
-   - La riga di stato conta gli eventi mouse nati dal tocco (firma `0xFF515700` in `GetMessageExtraInfo`): deve restare a 0.
+   - La finestra controlla gli eventi mouse nati dal tocco (firma `0xFF515700` in `GetMessageExtraInfo`): non devono esserci; se compaiono, li scrive nell'output di debug.
 3. **Il touchpad guida un cursore virtuale, non il cursore di sistema.** Prima si inviavano movimenti relativi, ma durante il tocco il cursore di sistema finiva sotto il dito.
    - Ora il touchpad muove la freccia arancione, con coordinate assolute in pixel fisici, confinata fuori dallo schermo della tastiera.
    - Il cursore di sistema si porta sulla punta (`SetCursorPos`) **solo prima di un clic o della rotellina**.
@@ -125,7 +126,7 @@ Differenze di Avalonia 12 già incontrate:
 8. **Lente per chi non riesce a colpire tasti di queste dimensioni.** Con la modalità accesa (tasto con la lente nella barra), se il dito resta fermo 300 ms la griglia dei tasti si ingrandisce **attorno al dito** (1,5×, 2× o 2,5×, scelti col tasto): il tasto sotto il dito resta fermo e per passare al vicino serve un movimento più ampio, così piccoli tremori non cambiano tasto. Non l'effetto del dock di macOS, dove i tasti vicini si spostano mentre il dito si muove.
    - Nella fascia del 15% vicino a un bordo la griglia scorre (più veloce verso il bordo), senza mai lasciare vuoti.
    - Al rilascio parte il tasto evidenziato e la griglia torna normale.
-   - Il bordo non serve più per annullare: la barra non si ingrandisce e al posto della lente e della diagnostica mostra un ✕; rilasciare lì non invia niente.
+   - Il bordo non serve più per annullare: la barra non si ingrandisce e al posto della lente, di ⚙ e della ✕ di chiusura mostra un ✕; rilasciare lì non invia niente.
    - Non parte sui suggerimenti, su ⇄ (pressione prolungata) e nella pagina touchpad.
    - **Antirimbalzo** (con la modalità accesa, zoom già partito o no): il tasto parte solo se il dito resta staccato per 200 ms (`ReleaseDebounce`). Se si riappoggia prima, è lo stesso gesto: lente, scorrimento ed evidenziazione riprendono da dov'erano. Chi usa la lente ha spesso un tocco instabile; il prezzo è un ritardo di 200 ms su ogni tasto.
 9. **Limite noto: UIPI.** Un processo normale non può inviare input alle app avviate come amministratore, né salire sopra il menu Start e altre interfacce di sistema. La soluzione è `uiAccess=true` nel manifest, con l'eseguibile firmato e installato in Program Files: da affrontare nel passaggio dal prototipo all'app vera. Le schermate UAC e di login restano comunque irraggiungibili.
@@ -136,7 +137,7 @@ Sopra la griglia c'è una **barra bassa** (circa 0,36 dell'altezza di una fila, 
 
 - colonne 1–6: **3 suggerimenti** larghi due colonne; la parte già scritta è in grigio. Un tocco completa la parola e aggiunge uno spazio, che si toglie da solo se il tasto successivo è `. , ; : ! ? )`; seguono la stessa regola dei tasti (rilascio, scivolamento). Compaiono solo nelle pagine di scrittura (lettere e simboli rapidi): nelle altre la barra resta vuota, così i tasti non cambiano altezza;
 - colonna 7: tasto della **lente**, in tutte le pagine: ogni tocco passa da spenta (disegno di una lente) a 1,5×, 2×, 2,5× (arancione, con l'ingrandimento scritto) e di nuovo a spenta;
-- colonna 8: diagnostica in piccolo (finestra attiva, mouse dal tocco, cursore virtuale, modificatori) e Chiudi;
+- colonna 8: ⚙ (opzioni) e una grande ✕ rossa (chiudi), metà colonna ciascuno, con icone del carattere di Windows (`Icons`);
 - con la lente attiva, le colonne 7–8 diventano un ✕ che annulla.
 
 La griglia è di **8 colonne × 4 file** a tutto schermo. Il tasto **⇄** sta sempre in fondo a destra:
@@ -211,13 +212,12 @@ Ctrl | ←     | ↓   | →      | * | 0 | # | ⇄
 - Rischio d'uso: ⌫ e ↵ sono adiacenti e ↵ è largo una lettera. Se gli errori sono frequenti si valutano un distacco o una pressione prolungata su Invio.
 - Predizione:
   - prove al tocco dei suggerimenti e della barra da ~14 mm;
-  - altezza della barra: è già un'opzione in `settings.json` (`suggestionBarHeight`); la regolazione con − / + arriva con la pagina opzioni. La dimensione dei caratteri dei suggerimenti per ora non segue l'altezza;
+  - altezza della barra: opzione in `settings.json` (`suggestionBarHeight`), regolabile dalla scheda tastiera della pagina opzioni; i caratteri della barra la seguono;
   - altre lingue (es. `en` da `en_50k.txt` con lo stesso script) e come sceglierle;
   - la lista viene da sottotitoli di film: le parolacce sono escluse da `it.blocked.txt` (108 parole del dizionario). Restano proponibili apposta le parole mediche usate anche come insulto ("spastico") e gli insulti lievi;
   - prima di distribuire l'app: rispettare CC BY-SA 4.0 del dizionario (attribuzione in `SOURCES.md`, stessa licenza per il file modificato);
   - riservatezza: le parole scritte con MonKey (anche in un campo password) finiscono nel file di apprendimento.
-- **Pagina opzioni e voce** (mockup concordato il 26/12/2026, da implementare a piccoli passi):
-  - ⚙ nella colonna 8 della barra in alto; il pulsante Chiudi diventa una grande ✕ (niente parole sui comandi, per poter tradurre l'app);
+- **Pagina opzioni e voce** (mockup concordato il 26/12/2026, a piccoli passi). Fatto: ⚙ e grande ✕ nella barra (niente parole sui comandi, per poter tradurre l'app), pannello con i tab e ✓, scheda tastiera. Da provare al tocco: ⚙ e ✕ nella barra, spessore delle icone, comodità di − / +. Resta:
   - pannello sopra la tastiera velata, griglia 8 × 4: colonna 1 con quattro tab a sola icona (voce, frasi, tastiera, info), angolo in basso a destra ✓ arancione che chiude;
   - voce: Serena (predefinita) / Riccardo / voce di Windows; volume − / + con barra a gradini (niente cursore da trascinare); velocità 0,8× / 1× / 1,25×; ▶ per provarla;
   - frasi: la pagina le mostra per categorie, si modificano in una finestra normale sullo schermo delle applicazioni;

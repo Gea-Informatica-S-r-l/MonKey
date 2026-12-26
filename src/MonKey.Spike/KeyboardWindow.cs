@@ -22,15 +22,13 @@ internal sealed class KeyboardWindow : Window
 {
     private readonly WindowsInputInjector injector = new();
     private const string PredictionLanguage = "it";   // dizionario Dictionaries/it.tsv
-    private const double StatusFontSize = 12;   // diagnostica in piccolo: serve solo nel prototipo
-    private readonly TextBlock status = new()
-    {
-        FontSize = StatusFontSize,
-        Foreground = Brushes.Gray,
-        VerticalAlignment = VerticalAlignment.Center,
-        TextTrimming = TextTrimming.CharacterEllipsis,
-    };
-    private readonly DispatcherTimer statusTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
+    // ⚙ e ✕ nella barra in alto, metà della colonna 8 ciascuno: spazio fra i due e dai bordi (come fra i tasti),
+    // dimensione dell'icona, colori (⚙ come i tasti, ✕ rosso come il Chiudi della conferma).
+    private const double BarButtonGap = 6;
+    private const double BarIconSize = 40;
+    private static readonly IBrush CloseButtonBrush = new SolidColorBrush(Color.FromRgb(0xB0, 0x30, 0x30));
+    private static readonly IBrush KeyButtonBrush = new SolidColorBrush(Color.FromRgb(0x34, 0x3A, 0x46));   // come i tasti
+    private readonly DispatcherTimer foregroundTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private IntPtr lastForeground;        // per azzerare i suggerimenti quando cambia la finestra attiva
     private readonly SplashView splash = new();
     private readonly Panel root = new();   // tastiera, e sopra di essa splash e conferma di chiusura
@@ -79,7 +77,7 @@ internal sealed class KeyboardWindow : Window
             // Il cursore virtuale parte al centro dello schermo delle applicazioni.
             cursor.Reset(new POINT { X = appScreen.Center.X, Y = appScreen.Center.Y });
             overlay.Show();
-            statusTimer.Start();
+            foregroundTimer.Start();
             splash.Start();
         };
         Closed += (_, _) =>
@@ -87,7 +85,7 @@ internal sealed class KeyboardWindow : Window
             keys.SavePrediction();
             overlay.Close();
         };
-        statusTimer.Tick += (_, _) =>
+        foregroundTimer.Tick += (_, _) =>
         {
             // Cambio di finestra attiva: il testo dove si scrive è un altro, i suggerimenti ripartono.
             var foreground = GetForegroundWindow();
@@ -96,14 +94,11 @@ internal sealed class KeyboardWindow : Window
                 lastForeground = foreground;
                 keys.ResetTyping();
             }
-
-            status.Text = $"{ForegroundInfo.Describe(hwnd)}\n"
-                        + $"Mouse dal tocco: {promotedMouseMessages} · Virtuale: {cursor.Position.X},{cursor.Position.Y}\n"
-                        + $"Mod: {keys.State.DescribeModifiers()}";
         };
     }
 
-    private int promotedMouseMessages;   // diagnostica: deve restare a 0
+    // Controllo: i tocchi non devono mai diventare mouse. Se succede, lo dice l'output di debug.
+    private int promotedMouseMessages;
 
     private static void SwallowTouch(object? sender, PointerEventArgs e)
     {
@@ -139,7 +134,7 @@ internal sealed class KeyboardWindow : Window
         {
             if (msg is WM_MOUSEMOVE or WM_LBUTTONDOWN or WM_LBUTTONUP
                 && (GetMessageExtraInfo().ToInt64() & SIGNATURE_MASK) == MI_WP_SIGNATURE)
-                promotedMouseMessages++;
+                System.Diagnostics.Debug.WriteLine($"MonKey: tocco diventato mouse ({++promotedMouseMessages})");
 
             return msg switch
             {
@@ -154,26 +149,20 @@ internal sealed class KeyboardWindow : Window
     private Control BuildLayout()
     {
         // Tutto lo schermo è la tastiera. La barra in alto la disegna la tastiera stessa:
-        // suggerimenti sulle colonne 1-6, qui la diagnostica e Chiudi per le colonne 7-8.
+        // suggerimenti sulle colonne 1-6, qui ⚙ (opzioni) e ✕ (chiudi) per la colonna 8.
         // Il touchpad lo mostra la tastiera (pressione prolungata su ⇄).
-        var exit = new Button
-        {
-            Content = "Chiudi",
-            FontSize = 16,
-            Focusable = false,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(8, 0, 0, 0),
-        };
+        var options = BarButton(Icons.Settings, KeyButtonBrush);
+        options.Click += (_, _) => OpenOptions();
+        var exit = BarButton(Icons.Close, CloseButtonBrush);
         exit.Click += (_, _) => AskToClose();
 
-        var statusArea = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(6) };
+        var barButtons = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
         Grid.SetColumn(exit, 1);
-        statusArea.Children.Add(status);
-        statusArea.Children.Add(exit);
+        barButtons.Children.Add(options);
+        barButtons.Children.Add(exit);
 
         var touchpad = new TouchpadArea(injector, cursor);
-        var keyboard = new KeyboardView(keys, settings, touchpad, statusArea) { Margin = new Thickness(6) };
+        var keyboard = new KeyboardView(keys, settings, touchpad, barButtons) { Margin = new Thickness(6) };
 
         // La splash sta sopra la tastiera, nella stessa finestra (non attivante), e si toglie da sola.
         root.Children.Add(keyboard);
@@ -181,7 +170,41 @@ internal sealed class KeyboardWindow : Window
         return root;
     }
 
-    /// <summary>Pulsante Chiudi: prima la conferma con due tasti grandi, sopra la tastiera.</summary>
+    /// <summary>Pulsante della barra in alto con un'icona grande (⚙, ✕).</summary>
+    private static Button BarButton(string icon, IBrush background)
+    {
+        var button = new Button
+        {
+            Content = new TextBlock
+            {
+                Text = icon,
+                FontFamily = Icons.Font,
+                FontSize = BarIconSize,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+            Focusable = false,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            CornerRadius = new CornerRadius(14),
+            Margin = new Thickness(BarButtonGap),
+            Background = background,
+        };
+        return button;
+    }
+
+    /// <summary>⚙: la pagina delle opzioni, sopra la tastiera nella stessa finestra.</summary>
+    private void OpenOptions()
+    {
+        if (root.Children.OfType<OptionsView>().Any()) return;
+        OptionsView? view = null;
+        view = new OptionsView(settings, () => root.Children.Remove(view!));
+        root.Children.Add(view);
+    }
+
+    /// <summary>✕: prima la conferma con due tasti grandi, sopra la tastiera.</summary>
     private void AskToClose()
     {
         if (root.Children.OfType<CloseConfirmView>().Any()) return;

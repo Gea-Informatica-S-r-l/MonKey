@@ -41,7 +41,7 @@ internal static class KeyboardLayouts
     private const int SuggestionCount = 3;   // larghi due colonne ciascuno, sulle colonne 1-6
     private const double SuggestionSize = 34;
 
-    /// <summary>Colonna della barra in alto con il tasto della lente (la 7; la 8 è diagnostica e Chiudi).</summary>
+    /// <summary>Colonna della barra in alto con il tasto della lente (la 7; la 8 è ⚙ e ✕).</summary>
     public const int LensColumn = 6;
     private static readonly System.Globalization.CultureInfo Italian = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
 

@@ -13,7 +13,7 @@ namespace MonKey.Spike.Keyboard;
 /// <summary>
 /// Disegna la pagina corrente su una griglia 8 x 4 e la ridisegna a ogni cambio di stato.
 /// Sopra i tasti c'è una barra bassa: suggerimenti sulle colonne 1-6, tasto della lente sulla 7,
-/// diagnostica e Chiudi sulla 8. Nella pagina touchpad mette il touchpad sulle colonne 1-7.
+/// ⚙ e ✕ sulla 8. Nella pagina touchpad mette il touchpad sulle colonne 1-7.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -76,11 +76,11 @@ internal sealed class KeyboardView : Grid
     private readonly KeyboardController controller;
     private readonly Settings settings;   // altezza della barra dei suggerimenti
     private readonly Control touchpad;
-    private readonly Control statusArea;
+    private readonly Control barButtons;
     private readonly Grid bar = Columns8();                            // barra in alto, mai ingrandita
     private readonly Panel viewport = new() { ClipToBounds = true };   // finestra sulla griglia dei tasti
     private readonly Grid keyGrid = Columns8();                        // la griglia 8 x 4, ingrandita dalla lente
-    private readonly KeyVisual cancelKey;
+    private KeyVisual cancelKey;   // si ricrea quando cambia l'altezza della barra
     private readonly List<KeyVisual> keys = new();
     private readonly DispatcherTimer tickTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
     private readonly Stopwatch held = new();     // da quanto il dito è sul tasto con pressione prolungata
@@ -105,17 +105,21 @@ internal sealed class KeyboardView : Grid
 
     private sealed record KeyVisual(KeyDef Def, Border Body, Border Fill, IBrush BaseBrush, bool InBar);
 
-    /// <param name="statusArea">Diagnostica e Chiudi: nella barra in alto, colonna 8.</param>
-    public KeyboardView(KeyboardController controller, Settings settings, Control touchpad, Control statusArea)
+    /// <param name="barButtons">⚙ e ✕: nella barra in alto, colonna 8.</param>
+    public KeyboardView(KeyboardController controller, Settings settings, Control touchpad, Control barButtons)
     {
         this.controller = controller;
         this.settings = settings;
         this.touchpad = touchpad;
-        this.statusArea = statusArea;
+        this.barButtons = barButtons;
         // Altezza della barra rispetto a una fila di tasti: è un'opzione, e cambia subito quando la si regola.
         RowDefinitions.Add(new RowDefinition(settings.SuggestionBarHeight, GridUnitType.Star));
         settings.Changed += () =>
+        {
             RowDefinitions[0].Height = new GridLength(settings.SuggestionBarHeight, GridUnitType.Star);
+            cancelKey = CreateCancelKey();   // i caratteri della barra seguono l'altezza
+            QueueRender();
+        };
         RowDefinitions.Add(new RowDefinition(4, GridUnitType.Star));
         for (int i = 0; i < 4; i++) keyGrid.RowDefinitions.Add(new RowDefinition(1, GridUnitType.Star));
         keyGrid.RenderTransformOrigin = new RelativePoint(0, 0, RelativeUnit.Absolute);
@@ -125,9 +129,7 @@ internal sealed class KeyboardView : Grid
         Children.Add(viewport);
         Background = Brushes.Transparent;   // anche gli spazi fra i tasti ricevono il dito
 
-        cancelKey = CreateKey(new KeyDef(KeyboardLayouts.SuggestionRow, KeyboardLayouts.LensColumn, 2, "✕", 56,
-            () => { }, KeyStyle.Cancel));
-        cancelKey.Body.IsVisible = false;
+        cancelKey = CreateCancelKey();
 
         // Il touchpad gestisce da sé i suoi eventi (Handled): qui arrivano solo quelli dei tasti.
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Bubble);
@@ -141,6 +143,15 @@ internal sealed class KeyboardView : Grid
         controller.State.Changed += QueueRender;
         controller.Typing.Changed += QueueRender;   // i suggerimenti cambiano a ogni lettera
         Render();
+    }
+
+    /// <summary>Il ✕ che con la lente attiva prende il posto delle colonne 7-8 della barra.</summary>
+    private KeyVisual CreateCancelKey()
+    {
+        var key = CreateKey(new KeyDef(KeyboardLayouts.SuggestionRow, KeyboardLayouts.LensColumn, 2, "✕", 56,
+            () => { }, KeyStyle.Cancel));
+        key.Body.IsVisible = false;
+        return key;
     }
 
     private static Grid Columns8() => new() { ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*,*,*,*") };
@@ -163,8 +174,8 @@ internal sealed class KeyboardView : Grid
         bar.Children.Clear();
         keyGrid.Children.Clear();
 
-        SetColumn(statusArea, 7);
-        bar.Children.Add(statusArea);
+        SetColumn(barButtons, 7);
+        bar.Children.Add(barButtons);
         bar.Children.Add(cancelKey.Body);
 
         if (controller.State.Page == KeyboardPage.Touchpad)
@@ -185,8 +196,12 @@ internal sealed class KeyboardView : Grid
         }
     }
 
-    private static KeyVisual CreateKey(KeyDef def)
+    private KeyVisual CreateKey(KeyDef def)
     {
+        // Nella barra in alto i caratteri seguono l'altezza scelta (le dimensioni dei layout valgono per quella predefinita).
+        double fontSize = def.Row == KeyboardLayouts.SuggestionRow
+            ? def.FontSize * settings.SuggestionBarHeight / Settings.DefaultSuggestionBarHeight
+            : def.FontSize;
         var (background, foreground) = def.Style switch
         {
             KeyStyle.Keypad => (KeypadBrush, LightText),
@@ -207,7 +222,7 @@ internal sealed class KeyboardView : Grid
         };
         var label = new TextBlock
         {
-            FontSize = def.FontSize,
+            FontSize = fontSize,
             FontWeight = FontWeight.Medium,
             Foreground = foreground,
             TextWrapping = def.Style == KeyStyle.Suggestion ? TextWrapping.NoWrap : TextWrapping.Wrap,
@@ -449,7 +464,7 @@ internal sealed class KeyboardView : Grid
         lensZoom = 1;
         lensGrow.Restart();
         foreach (var k in keys.Where(k => k.InBar && k.Def.Column >= KeyboardLayouts.LensColumn)) k.Body.IsVisible = false;
-        statusArea.IsVisible = false;
+        barButtons.IsVisible = false;
         cancelKey.Body.IsVisible = true;
     }
 
@@ -461,7 +476,7 @@ internal sealed class KeyboardView : Grid
         lensPan = default;
         keyGrid.RenderTransform = null;
         foreach (var k in keys.Where(k => k.InBar)) k.Body.IsVisible = true;
-        statusArea.IsVisible = true;
+        barButtons.IsVisible = true;
         cancelKey.Body.IsVisible = false;
         cancelKey.Body.BorderBrush = Brushes.Transparent;
     }

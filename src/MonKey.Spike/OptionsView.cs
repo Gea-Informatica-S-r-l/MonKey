@@ -1,0 +1,247 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+
+namespace MonKey.Spike;
+
+/// <summary>
+/// Pagina delle opzioni (⚙ nella barra in alto): pannello che copre la tastiera, nella stessa finestra
+/// (non ruba il fuoco), con la stessa griglia 8 × 4 sotto una striscia alta quanto la barra dei suggerimenti,
+/// così ✓ cade esattamente dove sulla tastiera c'è ⇄.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Colonna 1: quattro tab a sola icona (voce, frasi, tastiera, info). Angolo in basso a destra: ✓ che chiude.
+/// Niente parole sui comandi, così l'app si può tradurre.
+/// </para>
+/// <para>
+/// I tasti si comportano come quelli della tastiera: si evidenzia il tasto sotto il dito, l'evidenziazione
+/// segue il dito che scivola (negli spazi resta l'ultimo), al rilascio parte il tasto evidenziato;
+/// trascinando il dito fuori dalla finestra non parte niente.
+/// </para>
+/// <para>
+/// Per ora funziona la scheda tastiera (altezza della barra dei suggerimenti con − / +: la striscia in alto
+/// cambia insieme, con tre suggerimenti d'esempio). Voce, frasi e info arrivano nei passi successivi.
+/// </para>
+/// </remarks>
+internal sealed class OptionsView : Grid
+{
+    private const double KeyGap = 6;            // metà dello spazio fra due tasti, come sulla tastiera
+    private const double TabIconSize = 52;
+    private const double ActionIconSize = 56;   // ✓, −, +
+    private const double SampleSize = 34;       // suggerimenti d'esempio, all'altezza predefinita della barra
+    private const string SampleWord = "Abc";    // non una parola: niente da tradurre
+
+    private static readonly IBrush PanelBrush = Rgb(0x18, 0x1B, 0x22);       // come lo sfondo della finestra
+    private static readonly IBrush KeyBrush = Rgb(0x34, 0x3A, 0x46);
+    private static readonly IBrush SelectedTabBrush = Rgb(0x1F, 0x4E, 0x8C);
+    private static readonly IBrush DoneBrush = Rgb(0xD9, 0x82, 0x2B);        // arancione come i tasti bloccati
+    private static readonly IBrush HighlightBrush = Rgb(0x5E, 0x6E, 0x8A);
+    private static readonly IBrush HighlightBorderBrush = Rgb(0x8C, 0xC4, 0xFF);
+    private static readonly IBrush SuggestionBrush = Rgb(0x26, 0x2C, 0x38);
+    private static readonly IBrush StepOnBrush = Rgb(0xD9, 0x82, 0x2B);
+    private static readonly IBrush StepOffBrush = Rgb(0x4A, 0x51, 0x60);
+    private static readonly IBrush LightText = Rgb(0xEE, 0xEE, 0xEE);
+    private static readonly IBrush DimText = Rgb(0x8A, 0x92, 0xA0);
+
+    private enum Tab { Voice, Phrases, Keyboard, Info }
+
+    private sealed record OptionKey(Border Body, IBrush BaseBrush, Action Action);
+
+    private readonly Settings settings;
+    private readonly Action close;
+    private readonly List<OptionKey> keys = new();
+    private Tab tab = Tab.Keyboard;   // l'unica scheda già pronta
+    private OptionKey? current;       // tasto evidenziato
+    private IPointer? activePointer;  // si segue un dito alla volta
+
+    public OptionsView(Settings settings, Action close)
+    {
+        this.settings = settings;
+        this.close = close;
+        Background = PanelBrush;   // copre la tastiera: nessun tocco arriva sotto
+        Margin = new Thickness(6);
+        ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*,*,*,*");
+
+        AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Bubble);
+        AddHandler(PointerMovedEvent, OnMoved, RoutingStrategies.Bubble);
+        AddHandler(PointerReleasedEvent, OnReleased, RoutingStrategies.Bubble);
+        AddHandler(PointerCaptureLostEvent, (_, e) => { if (e.Pointer == activePointer) EndGesture(); },
+            RoutingStrategies.Bubble);
+
+        settings.Changed += Build;
+        DetachedFromVisualTree += (_, _) => settings.Changed -= Build;
+        Build();
+    }
+
+    // --- Disegno ------------------------------------------------------------
+
+    private void Build()
+    {
+        current = null;
+        keys.Clear();
+        Children.Clear();
+        RowDefinitions.Clear();
+        RowDefinitions.Add(new RowDefinition(settings.SuggestionBarHeight, GridUnitType.Star));
+        for (int i = 0; i < 4; i++) RowDefinitions.Add(new RowDefinition(1, GridUnitType.Star));
+
+        // Striscia in alto: l'icona delle opzioni, e sulla scheda tastiera l'anteprima della barra.
+        var header = IconText(Icons.Settings, 24 * settings.SuggestionBarHeight / Settings.DefaultSuggestionBarHeight, DimText);
+        header.HorizontalAlignment = HorizontalAlignment.Left;
+        header.Margin = new Thickness(KeyGap * 3, 0, 0, 0);
+        Place(header, 0, 7, 1);
+
+        AddTab(Tab.Voice, Icons.Volume, 1);
+        AddTab(Tab.Phrases, Icons.Message, 2);
+        AddTab(Tab.Keyboard, Icons.Keyboard, 3);
+        AddTab(Tab.Info, Icons.Info, 4);
+
+        if (tab == Tab.Keyboard) BuildKeyboardTab();
+
+        AddKey(IconText(Icons.Check, ActionIconSize, Brushes.Black), DoneBrush, close, 4, 7);
+    }
+
+    private void AddTab(Tab which, string icon, int row) =>
+        AddKey(IconText(icon, TabIconSize, LightText), which == tab ? SelectedTabBrush : KeyBrush,
+            () => { tab = which; Build(); }, row, 0);
+
+    /// <summary>Altezza della barra dei suggerimenti: − / + e una barra a gradini; la striscia in alto fa da anteprima.</summary>
+    private void BuildKeyboardTab()
+    {
+        double scale = settings.SuggestionBarHeight / Settings.DefaultSuggestionBarHeight;
+        for (int slot = 0; slot < 3; slot++)
+            Place(Body(Label(SampleWord, SampleSize * scale, LightText), SuggestionBrush), 0, slot * 2, 2);
+
+        var arrow = Label("↕", ActionIconSize, DimText);
+        Place(arrow, 1, 1, 1);
+
+        AddKey(IconText(Icons.Remove, ActionIconSize, LightText), KeyBrush,
+            () => settings.SuggestionBarHeight -= Settings.SuggestionBarHeightStep, 1, 2);
+        Place(Body(Steps(Settings.MinSuggestionBarHeight, Settings.MaxSuggestionBarHeight,
+            Settings.SuggestionBarHeightStep, settings.SuggestionBarHeight), SuggestionBrush), 1, 3, 4);
+        AddKey(IconText(Icons.Add, ActionIconSize, LightText), KeyBrush,
+            () => settings.SuggestionBarHeight += Settings.SuggestionBarHeightStep, 1, 7);
+    }
+
+    /// <summary>Barra a gradini: accesi fino al valore attuale.</summary>
+    private static Control Steps(double min, double max, double step, double value)
+    {
+        int count = (int)Math.Round((max - min) / step) + 1;
+        int on = (int)Math.Round((value - min) / step) + 1;
+        var row = new Grid { Margin = new Thickness(18, 0), VerticalAlignment = VerticalAlignment.Center, Height = 36 };
+        for (int i = 0; i < count; i++)
+        {
+            row.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+            var cell = new Border
+            {
+                Background = i < on ? StepOnBrush : StepOffBrush,
+                CornerRadius = new CornerRadius(3),
+                Margin = new Thickness(2, 0),
+            };
+            SetColumn(cell, i);
+            row.Children.Add(cell);
+        }
+        return row;
+    }
+
+    private void AddKey(Control content, IBrush brush, Action action, int row, int column, int span = 1)
+    {
+        var body = Body(content, brush);
+        Place(body, row, column, span);
+        keys.Add(new OptionKey(body, brush, action));
+    }
+
+    private static Border Body(Control content, IBrush brush) => new()
+    {
+        Child = content,
+        Background = brush,
+        BorderBrush = Brushes.Transparent,
+        BorderThickness = new Thickness(3),   // sempre 3: l'evidenziazione cambia solo il colore
+        CornerRadius = new CornerRadius(14),
+        Margin = new Thickness(KeyGap),
+    };
+
+    private void Place(Control control, int row, int column, int span)
+    {
+        SetRow(control, row);
+        SetColumn(control, column);
+        SetColumnSpan(control, span);
+        Children.Add(control);
+    }
+
+    private static TextBlock IconText(string icon, double size, IBrush foreground)
+    {
+        var text = Label(icon, size, foreground);
+        text.FontFamily = Icons.Font;
+        return text;
+    }
+
+    private static TextBlock Label(string text, double size, IBrush foreground) => new()
+    {
+        Text = text,
+        FontSize = size,
+        FontWeight = FontWeight.Medium,
+        Foreground = foreground,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+        IsHitTestVisible = false,
+    };
+
+    // --- Dito ---------------------------------------------------------------
+
+    private void OnPressed(object? sender, PointerPressedEventArgs e)
+    {
+        e.Handled = true;
+        if (activePointer != null) return;
+        activePointer = e.Pointer;
+        e.Pointer.Capture(this);
+        SetCurrent(KeyAt(e.GetPosition(this)));
+    }
+
+    private void OnMoved(object? sender, PointerEventArgs e)
+    {
+        if (e.Pointer != activePointer) return;
+        e.Handled = true;
+        var p = e.GetPosition(this);
+        if (!new Rect(Bounds.Size).Contains(p)) SetCurrent(null);           // fuori: annullato
+        else if (KeyAt(p) is { } key) SetCurrent(key);                      // negli spazi resta l'ultimo
+    }
+
+    private void OnReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.Pointer != activePointer) return;
+        e.Handled = true;
+        var key = current;
+        e.Pointer.Capture(null);
+        EndGesture();
+        key?.Action();
+    }
+
+    private void EndGesture()
+    {
+        activePointer = null;
+        SetCurrent(null);
+    }
+
+    private OptionKey? KeyAt(Point p) => keys.FirstOrDefault(k => k.Body.Bounds.Contains(p));
+
+    private void SetCurrent(OptionKey? key)
+    {
+        if (key == current) return;
+        if (current != null)
+        {
+            current.Body.Background = current.BaseBrush;
+            current.Body.BorderBrush = Brushes.Transparent;
+        }
+        current = key;
+        if (current == null) return;
+        // I tasti colorati (tab scelta, ✓) restano del loro colore: cambia solo il bordo.
+        if (current.BaseBrush == KeyBrush) current.Body.Background = HighlightBrush;
+        current.Body.BorderBrush = HighlightBorderBrush;
+    }
+
+    private static IBrush Rgb(byte r, byte g, byte b) => new SolidColorBrush(Color.FromRgb(r, g, b));
+}

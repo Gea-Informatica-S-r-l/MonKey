@@ -33,7 +33,8 @@ internal sealed class Settings
     public double SuggestionBarHeight
     {
         get => suggestionBarHeight;
-        set => Set(ref suggestionBarHeight, Math.Clamp(value, MinSuggestionBarHeight, MaxSuggestionBarHeight));
+        // Arrotondato: somme ripetute del passo non devono accumulare errori (0,36 + 0,04 = 0,39999…).
+        set => Set(ref suggestionBarHeight, Math.Round(Math.Clamp(value, MinSuggestionBarHeight, MaxSuggestionBarHeight), 2));
     }
 
     /// <summary>Percorso predefinito del file delle opzioni.</summary>
