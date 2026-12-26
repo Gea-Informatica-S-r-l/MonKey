@@ -15,7 +15,7 @@ namespace MonKey.Spike;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Colonna 1: quattro tab a sola icona (voce, frasi, tastiera, info). Angolo in basso a destra: ✓ che chiude.
+/// Colonna 1: tre tab a sola icona (voce, tastiera, info); le frasi si modificano dalla pagina frasi (✎). Angolo in basso a destra: ✓ che chiude.
 /// Niente parole sui comandi, così l'app si può tradurre.
 /// </para>
 /// <para>
@@ -26,7 +26,7 @@ namespace MonKey.Spike;
 /// <para>
 /// Schede pronte: voce (Serena / Riccardo, volume a gradini, velocità 0,8× / 1× / 1,25×, ▶ per provarla) e
 /// tastiera (altezza della barra dei suggerimenti con − / +: la striscia in alto cambia insieme, con tre
-/// suggerimenti d'esempio). Frasi e info arrivano nei passi successivi.
+/// suggerimenti d'esempio). Info arriva in un passo successivo.
 /// </para>
 /// </remarks>
 internal sealed class OptionsView : Grid
@@ -54,7 +54,7 @@ internal sealed class OptionsView : Grid
     private static readonly IBrush LightText = Rgb(0xEE, 0xEE, 0xEE);
     private static readonly IBrush DimText = Rgb(0x8A, 0x92, 0xA0);
 
-    private enum Tab { Voice, Phrases, Keyboard, Info }
+    private enum Tab { Voice, Keyboard, Info }
 
     private sealed record OptionKey(Border Body, IBrush BaseBrush, Action Action);
 
@@ -104,9 +104,8 @@ internal sealed class OptionsView : Grid
         Place(header, 0, 7, 1);
 
         AddTab(Tab.Voice, Icons.Volume, 1);
-        AddTab(Tab.Phrases, Icons.Message, 2);
-        AddTab(Tab.Keyboard, Icons.Keyboard, 3);
-        AddTab(Tab.Info, Icons.Info, 4);
+        AddTab(Tab.Keyboard, Icons.Keyboard, 2);
+        AddTab(Tab.Info, Icons.Info, 3);
 
         if (tab == Tab.Voice) BuildVoiceTab();
         if (tab == Tab.Keyboard) BuildKeyboardTab();

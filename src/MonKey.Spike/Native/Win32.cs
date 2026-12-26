@@ -17,6 +17,8 @@ internal static class Win32
 
     public const uint WM_MOUSEACTIVATE = 0x0021;
     public const uint WM_POINTERACTIVATE = 0x024B;
+    public const uint WM_ACTIVATE = 0x0006;
+    public const int WA_INACTIVE = 0;
     public const uint WM_MOUSEMOVE = 0x0200;
     public const uint WM_LBUTTONDOWN = 0x0201;
     public const uint WM_LBUTTONUP = 0x0202;
@@ -48,6 +50,9 @@ internal static class Win32
     // --- Finestra in primo piano / cursore ---------------------------------
     [DllImport("user32.dll")]
     public static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    public static extern bool SetForegroundWindow(IntPtr hWnd);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int maxCount);

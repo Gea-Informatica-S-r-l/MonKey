@@ -92,8 +92,11 @@ internal sealed class KeyboardWindow : Window
         ApplySpeechSettings();
         settings.Changed += ApplySpeechSettings;
 
+        keys.PhraseEditorRequested += OpenPhraseEditor;
+
         Closed += (_, _) =>
         {
+            phraseEditor?.Close();
             keys.SavePrediction();
             speech.Dispose();
             overlay.Close();
@@ -148,6 +151,15 @@ internal sealed class KeyboardWindow : Window
             if (msg is WM_MOUSEMOVE or WM_LBUTTONDOWN or WM_LBUTTONUP
                 && (GetMessageExtraInfo().ToInt64() & SIGNATURE_MASK) == MI_WP_SIGNATURE)
                 System.Diagnostics.Debug.WriteLine($"MonKey: tocco diventato mouse ({++promotedMouseMessages})");
+
+            // Le finestre di MonKey stessa (la modifica delle frasi) non sono protette da WS_EX_NOACTIVATE: un tocco
+            // sulla tastiera la attiva lo stesso e la finestra di prima perde il cursore di testo. Se succede, il
+            // primo piano torna subito a quella finestra (Avalonia vi rimette il fuoco dov'era).
+            if (msg == WM_ACTIVATE && (w.ToInt64() & 0xFFFF) != WA_INACTIVE && l != IntPtr.Zero)
+            {
+                var previous = l;
+                Dispatcher.UIThread.Post(() => SetForegroundWindow(previous));
+            }
 
             return msg switch
             {
@@ -223,6 +235,32 @@ internal sealed class KeyboardWindow : Window
         OptionsView? view = null;
         view = new OptionsView(settings, speech, () => root.Children.Remove(view!));
         root.Children.Add(view);
+    }
+
+    private PhraseEditorWindow? phraseEditor;
+
+    /// <summary>
+    /// ✎ della pagina frasi: la finestra di modifica sullo schermo delle applicazioni (una sola), con una frase nuova
+    /// nel gruppo scelto, pronta da scrivere.
+    /// </summary>
+    private void OpenPhraseEditor(int group)
+    {
+        if (phraseEditor != null)
+        {
+            phraseEditor.Activate();
+            phraseEditor.StartNewPhrase(group);
+            return;
+        }
+        phraseEditor = new PhraseEditorWindow(phrases, speech, appScreen, group);
+        // Chiusa la finestra, Windows potrebbe attivare la tastiera (stesso programma): il primo piano torna
+        // all'applicazione che lo aveva prima, dove l'utente stava scrivendo.
+        var previousApp = GetForegroundWindow();
+        phraseEditor.Closed += (_, _) =>
+        {
+            phraseEditor = null;
+            if (previousApp != IntPtr.Zero && previousApp != hwnd) SetForegroundWindow(previousApp);
+        };
+        phraseEditor.Show();
     }
 
     /// <summary>✕: prima la conferma con due tasti grandi, sopra la tastiera.</summary>

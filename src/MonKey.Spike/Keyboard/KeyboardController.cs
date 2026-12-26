@@ -128,11 +128,12 @@ internal sealed class KeyboardController
     public void SavePrediction() => predictor.Save();
 
     /// <summary>Clic del mouse sulla punta del cursore virtuale (tasti della colonna del touchpad).</summary>
-    public void MouseClick(bool right)
-    {
-        cursor.Apply();
-        injector.Click(right);
-    }
+    public void MouseClick(bool right) =>
+        TouchpadArea.AfterTouch(() =>   // dopo la gestione del tocco, come nel touchpad
+        {
+            cursor.Apply();
+            injector.Click(right);
+        });
 
     public KeyboardState State { get; }
 
@@ -256,8 +257,19 @@ internal sealed class KeyboardController
 
     public void NextPhraseGroupPage(int count) => State.NextPhraseGroupPage(count);
 
-    /// <summary>✎: modifica delle frasi in una finestra sull'altro schermo (passo successivo).</summary>
-    public void EditPhrases() { }
+    /// <summary>
+    /// ✎: modifica delle frasi in una finestra sull'altro schermo (la apre chi ascolta l'evento), sul gruppo
+    /// scelto nella pagina frasi. La tastiera torna alle lettere normali: si scrive subito nella finestra.
+    /// </summary>
+    public void EditPhrases()
+    {
+        int group = State.PhraseGroup;
+        ShowNormalKeyboard();
+        PhraseEditorRequested?.Invoke(group);
+    }
+
+    /// <summary>Con il gruppo scelto nella pagina frasi.</summary>
+    public event Action<int>? PhraseEditorRequested;
 
     /// <summary>ABC con l'altoparlante: le lettere in modalità voce, con la striscia del testo.</summary>
     public void ShowVoiceKeyboard() => EnterTextMode(voice: true);

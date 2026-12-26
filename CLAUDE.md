@@ -90,11 +90,12 @@ Differenze di Avalonia 12 già incontrate:
 | `Prediction/TypingBuffer.cs` | Ciò che MonKey ha scritto dall'ultimo azzeramento: parola in corso, parole precedenti della frase; apprende ogni parola finita |
 | `SplashView.cs` | Splash all'avvio, pannello sopra la tastiera nella stessa finestra (non ruba il fuoco): riquadro chiaro con angoli arrotondati, un terzo dello schermo, centrato sulla tastiera velata; dentro scritta MonKey in alto a sinistra, scimmietta al centro, logo Gea in basso a destra. 4 s, poi sfuma; un tocco la salta |
 | `Settings.cs` | Opzioni dell'utente in `%LOCALAPPDATA%\MonKey\settings.json` (JSON, nomi camelCase), salvate a ogni modifica con evento `Changed`; file mancante o rovinato = predefiniti, valori fuori dai limiti riportati dentro. Oggi: altezza della barra dei suggerimenti (0,28–0,8 di una fila, predefinita 0,36), che la vista applica subito; voce (`serena`), volume (1–10) e velocità (0,8 / 1 / 1,25) |
-| `OptionsView.cs` | Pagina opzioni (⚙): pannello che copre la tastiera nella stessa finestra, striscia alta quanto la barra più griglia 8 × 4 allineata ai tasti; colonna 1 quattro tab a sola icona (voce, frasi, tastiera, info), ✓ arancione dove sulla tastiera c'è ⇄. I tasti seguono il dito come sulla tastiera (scivolamento, rilascio, annullamento uscendo). Si apre sulla scheda voce: Serena / Riccardo (grigia se mancano i file), volume con − / + e gradini, velocità 0,8× / 1× / 1,25×, ▶ che legge una frase di prova. Scheda tastiera: altezza della barra con − / + e barra a gradini, la striscia in alto fa da anteprima con tre suggerimenti "Abc". Frasi e info ancora vuote |
+| `OptionsView.cs` | Pagina opzioni (⚙): pannello che copre la tastiera nella stessa finestra, striscia alta quanto la barra più griglia 8 × 4 allineata ai tasti; colonna 1 tre tab a sola icona (voce, tastiera, info), ✓ arancione dove sulla tastiera c'è ⇄. I tasti seguono il dito come sulla tastiera (scivolamento, rilascio, annullamento uscendo). Si apre sulla scheda voce: Serena / Riccardo (grigia se mancano i file), volume con − / + e gradini, velocità 0,8× / 1× / 1,25×, ▶ che legge una frase di prova. Scheda tastiera: altezza della barra con − / + e barra a gradini, la striscia in alto fa da anteprima con tre suggerimenti "Abc". Info ancora vuota |
+| `PhraseEditorWindow.cs` | Finestra di modifica delle frasi (✎ della pagina frasi): finestra normale, che prende il fuoco, al centro dello schermo delle applicazioni; una sola alla volta, si chiude con la tastiera. ✎ riporta la tastiera alle lettere normali e apre la finestra sul gruppo scelto, con una frase nuova vuota e il cursore già nella casella (aggiungere una frase non chiede clic); frecce su/giù nelle caselle cambiano elemento. Gruppi a sinistra, frasi a destra; sotto ogni elenco la casella per scrivere e i comandi a sola icona (aggiungi, elimina con secondo clic entro 3 s, su, giù, ▶). Invio in una frase (non vuota) ne aggiunge una sotto. Ogni modifica si salva subito (vuoti esclusi) |
 | `Icons.cs` | Glifi delle icone dei comandi (⚙, ✕, ✓, −, +, tab) dal carattere Segoe Fluent Icons / Segoe MDL2 Assets; su macOS servirà un'altra fonte |
-| `CloseConfirmView.cs` | Conferma della chiusura (✕ nella barra): pannello sopra la tastiera velata, nella stessa finestra; due tasti grandi, Chiudi rosso a sinistra e Annulla a destra (sotto il dito che ha appena toccato ✕, così un doppio tocco annulla); partono al rilascio sullo stesso tasto |
+| `CloseConfirmView.cs` | Conferma della chiusura (✕ nella barra): riquadro sopra la tastiera velata, nella stessa finestra, largo e alto metà, in alto a destra; due tasti, Chiudi rosso a sinistra e Annulla a destra (sotto il dito che ha appena toccato ✕, così un doppio tocco annulla); partono al rilascio sullo stesso tasto |
 | `Assets/` | Immagini incluse nell'eseguibile (`AvaloniaResource`): `Logo.png`, `MonKeyName.png`, `Gea.png`, ritagliate dai margini trasparenti degli originali in `img/` |
-| `TouchpadArea.cs` | Area touchpad: 1 dito sposta, tocco = clic, 2 dita scorrono, tocco a 2 dita = clic destro. Ignora il mouse |
+| `TouchpadArea.cs` | Area touchpad: 1 dito sposta, tocco = clic, 2 dita scorrono, tocco a 2 dita = clic destro. Ignora il mouse. Clic e rotellina partono appena finita la gestione del tocco (`AfterTouch`) |
 | `CursorOverlay.cs` | Il cursore virtuale disegnato: freccia arancione trasparente al 30% (`ArrowOpacity`) in una finestrella trasparente, topmost, trasparente ai clic |
 | `Input/VirtualCursor.cs` | Posizione del cursore virtuale, sempre fuori dallo schermo della tastiera |
 | `Input/WindowsInputInjector.cs` | `SendInput`: testo Unicode, combinazioni di tasti virtuali (enum `Vk`), mouse, rotellina |
@@ -114,12 +115,15 @@ Differenze di Avalonia 12 già incontrate:
    - un subclass della finestra che risponde `MA_NOACTIVATE` a `WM_MOUSEACTIVATE` e `PA_NOACTIVATE` a `WM_POINTERACTIVATE`.
 
    Tutti i pulsanti hanno `Focusable = false`.
+
+   Questo vale contro le altre applicazioni, non fra finestre di MonKey: con la finestra di modifica delle frasi in primo piano, un tocco sulla tastiera la attiva lo stesso (stesso thread). Per questo, se la tastiera riceve `WM_ACTIVATE`, il primo piano torna subito alla finestra di prima, e Avalonia vi rimette il cursore di testo; chiusa la finestra di modifica, torna all'applicazione che lo aveva prima di ✎.
 2. **Il tocco non deve diventare mouse.** Avalonia riceve il tocco come `WM_POINTER*`; se un evento non risulta gestito lo passa a `DefWindowProc`, e Windows lo trasforma in mouse spostando il cursore sul 16".
    - La finestra registra handler di bubble con `handledEventsToo` che marcano gestito ogni evento non-mouse.
    - La finestra controlla gli eventi mouse nati dal tocco (firma `0xFF515700` in `GetMessageExtraInfo`): non devono esserci; se compaiono, li scrive nell'output di debug.
 3. **Il touchpad guida un cursore virtuale, non il cursore di sistema.** Prima si inviavano movimenti relativi, ma durante il tocco il cursore di sistema finiva sotto il dito.
    - Ora il touchpad muove la freccia arancione, con coordinate assolute in pixel fisici, confinata fuori dallo schermo della tastiera.
    - Il cursore di sistema si porta sulla punta (`SetCursorPos`) **solo prima di un clic o della rotellina**.
+   - Clic e rotellina si inviano **dopo** la gestione del tocco (`Dispatcher.UIThread.Post`), non dentro: inviati mentre Avalonia gestisce ancora il rilascio del dito, nelle finestre di MonKey stessa (finestra di modifica delle frasi) vanno persi. Nelle altre applicazioni arrivavano comunque.
    - La freccia parte al centro dello schermo delle applicazioni.
 4. **Primo piano della freccia.** Tra finestre topmost vince l'ultima attivata (menu, tooltip, barra delle applicazioni). Il primo piano si riafferma con `SetWindowPos(HWND_TOPMOST)` in tre momenti:
    - a ogni movimento;
@@ -193,7 +197,7 @@ gruppo 4 | frase             | frase             | ABC
 - la barra in alto mostra le ultime 3 frasi dette: un tocco le ripete;
 - oltre 8 frasi in un gruppo l'ultimo posto diventa 1/2; oltre 4 gruppi la colonna 1 ne mostra 3 e la quarta casella cambia blocco;
 - ■ ferma la voce; ABC torna alle lettere (al posto di ⇄);
-- ✎ (finestra di modifica sull'altro schermo) per ora non fa niente;
+- ✎ apre la finestra di modifica di gruppi e frasi sullo schermo delle applicazioni;
 - su ␣ la lente non parte (come su ⇄, per via della pressione prolungata).
 
 **Modalità voce** (ABC con l'altoparlante nella pagina frasi): le lettere, con una **striscia del testo** sopra la barra (la barra diventa alta il doppio e i tasti si abbassano un po').
@@ -258,7 +262,7 @@ Ctrl | ←     | ↓   | →      | * | 0 | # | ⇄
   - riservatezza: le parole scritte con MonKey (anche in un campo password) finiscono nel file di apprendimento.
 - **Pagina opzioni e voce** (mockup concordato il 26/12/2026, a piccoli passi). Fatto: ⚙ e grande ✕ nella barra (niente parole sui comandi, per poter tradurre l'app), pannello con i tab e ✓, schede voce e tastiera, voce Piper in .NET. Da provare al tocco: scheda voce (scelta, volume, velocità, ▶) e qualità della voce dalle casse; spessore delle icone. Resta:
   - voce di Windows come ripiego (terza scelta della scheda voce, oggi vuota): SAPI con `System.Speech` o WinRT;
-  - frasi pronte (mockup v3 concordato): fatte la pagina frasi e la modalità voce; resta la **finestra di modifica** di gruppi e frasi sullo schermo delle applicazioni (✎). La scheda frasi delle opzioni non serve più;
+  - frasi pronte (mockup v3 concordato): fatte pagina frasi, modalità voce e finestra di modifica (da provare). Con un solo schermo la finestra di modifica finisce sotto la tastiera (topmost);
   - info: apre la pagina About (con i credits di Piper, espeak-ng, ONNX Runtime e delle voci);
   - normalizzazione del testo prima di espeak-ng (oggi "dott." chiude la frase e "1°" diventa "uno gradi");
   - dati di espeak-ng ridotti alla sola lingua usata (oggi 18 MB, tutte le lingue);

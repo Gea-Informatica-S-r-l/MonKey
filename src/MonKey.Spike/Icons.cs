@@ -25,4 +25,8 @@ internal static class Icons
     public const string Play = "\uE768";        // ▶
     public const string Edit = "\uE70F";        // matita
     public const string Stop = "\uE71A";        // ■
+    public const string Folder = "\uE8B7";      // cartella (gruppo di frasi)
+    public const string Delete = "\uE74D";      // cestino
+    public const string Up = "\uE74A";          // freccia su
+    public const string Down = "\uE74B";        // freccia giù
 }

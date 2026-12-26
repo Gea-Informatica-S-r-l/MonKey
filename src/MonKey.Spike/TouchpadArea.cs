@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using MonKey.Spike.Input;
 
 namespace MonKey.Spike;
@@ -94,7 +95,7 @@ internal sealed class TouchpadArea : Border
             scrollRemainder += delta.Y * ScrollGain / 2;
             int wheel = (int)scrollRemainder;
             scrollRemainder -= wheel;
-            if (wheel != 0) { cursor.Apply(); injector.Scroll(wheel, 0); }   // scorrimento "naturale": il contenuto segue le dita
+            if (wheel != 0) AfterTouch(() => { cursor.Apply(); injector.Scroll(wheel, 0); });   // scorrimento "naturale": il contenuto segue le dita
         }
         e.Handled = true;
     }
@@ -106,11 +107,18 @@ internal sealed class TouchpadArea : Border
         if (fingers.Count == 0)
         {
             bool isTap = gesture.ElapsedMilliseconds <= TapMaxMs && travelled <= TapMaxMove;
-            if (isTap) { cursor.Apply(); injector.Click(right: maxFingers >= 2); }
+            bool right = maxFingers >= 2;
+            if (isTap) AfterTouch(() => { cursor.Apply(); injector.Click(right); });
             scrollRemainder = moveRemainderX = moveRemainderY = 0;
         }
         e.Handled = true;
     }
+
+    /// <summary>
+    /// Clic e rotellina partono appena finita la gestione del tocco, non dentro: un clic inviato mentre Avalonia
+    /// sta ancora gestendo il tocco va perso nelle finestre di MonKey stessa (la finestra di modifica delle frasi).
+    /// </summary>
+    internal static void AfterTouch(Action send) => Dispatcher.UIThread.Post(send);
 
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
