@@ -15,7 +15,7 @@ namespace MonKey.Spike;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Colonna 1: tre tab a sola icona (voce, tastiera, info); le frasi si modificano dalla pagina frasi (✎). Angolo in basso a destra: ✓ che chiude.
+/// Colonna 1: due tab a sola icona (voce, tastiera) e info, che apre la pagina About; le frasi si modificano dalla pagina frasi (✎). Angolo in basso a destra: ✓ che chiude.
 /// Niente parole sui comandi, così l'app si può tradurre.
 /// </para>
 /// <para>
@@ -26,7 +26,7 @@ namespace MonKey.Spike;
 /// <para>
 /// Schede pronte: voce (Serena / Riccardo, volume a gradini, velocità 0,8× / 1× / 1,25×, ▶ per provarla) e
 /// tastiera (altezza della barra dei suggerimenti con − / +: la striscia in alto cambia insieme, con tre
-/// suggerimenti d'esempio). Info arriva in un passo successivo.
+/// suggerimenti d'esempio).
 /// </para>
 /// </remarks>
 internal sealed class OptionsView : Grid
@@ -54,23 +54,25 @@ internal sealed class OptionsView : Grid
     private static readonly IBrush LightText = Rgb(0xEE, 0xEE, 0xEE);
     private static readonly IBrush DimText = Rgb(0x8A, 0x92, 0xA0);
 
-    private enum Tab { Voice, Keyboard, Info }
+    private enum Tab { Voice, Keyboard }
 
     private sealed record OptionKey(Border Body, IBrush BaseBrush, Action Action);
 
     private readonly Settings settings;
     private readonly ISpeech speech;
     private readonly Action close;
+    private readonly Action openAbout;
     private readonly List<OptionKey> keys = new();
     private Tab tab = Tab.Voice;
     private OptionKey? current;       // tasto evidenziato
     private IPointer? activePointer;  // si segue un dito alla volta
 
-    public OptionsView(Settings settings, ISpeech speech, Action close)
+    public OptionsView(Settings settings, ISpeech speech, Action close, Action openAbout)
     {
         this.settings = settings;
         this.speech = speech;
         this.close = close;
+        this.openAbout = openAbout;
         Background = PanelBrush;   // copre la tastiera: nessun tocco arriva sotto
         Margin = new Thickness(6);
         ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*,*,*,*");
@@ -105,7 +107,8 @@ internal sealed class OptionsView : Grid
 
         AddTab(Tab.Voice, Icons.Volume, 1);
         AddTab(Tab.Keyboard, Icons.Keyboard, 2);
-        AddTab(Tab.Info, Icons.Info, 3);
+        // Info non è una scheda: apre la pagina About sopra le opzioni.
+        AddKey(IconText(Icons.Info, TabIconSize, LightText), KeyBrush, openAbout, 3, 0);
 
         if (tab == Tab.Voice) BuildVoiceTab();
         if (tab == Tab.Keyboard) BuildKeyboardTab();

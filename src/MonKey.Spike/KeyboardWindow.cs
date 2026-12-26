@@ -89,6 +89,7 @@ internal sealed class KeyboardWindow : Window
             foregroundTimer.Start();
             splash.Start();
         };
+        splash.AboutRequested += OpenAbout;
         ApplySpeechSettings();
         settings.Changed += ApplySpeechSettings;
 
@@ -233,8 +234,21 @@ internal sealed class KeyboardWindow : Window
     {
         if (root.Children.OfType<OptionsView>().Any()) return;
         OptionsView? view = null;
-        view = new OptionsView(settings, speech, () => root.Children.Remove(view!));
+        view = new OptionsView(settings, speech, () => root.Children.Remove(view!), () => OpenAbout());
         root.Children.Add(view);
+    }
+
+    /// <summary>Pagina About, sopra tutto (anche sopra opzioni e splash); <paramref name="closed"/> alla chiusura.</summary>
+    private void OpenAbout(Action? closed = null)
+    {
+        if (root.Children.OfType<AboutView>().Any()) return;
+        AboutView? about = null;
+        about = new AboutView(() =>
+        {
+            root.Children.Remove(about!);
+            closed?.Invoke();
+        });
+        root.Children.Add(about);
     }
 
     private PhraseEditorWindow? phraseEditor;

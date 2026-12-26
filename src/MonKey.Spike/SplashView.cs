@@ -13,8 +13,9 @@ namespace MonKey.Spike;
 /// <summary>
 /// Splash all'avvio: un riquadro chiaro con gli angoli arrotondati, grande un terzo dello schermo
 /// e centrato sopra la tastiera (velata). Dentro: la scritta MonKey in alto a sinistra,
-/// la scimmietta al centro, il logo Gea piccolo in basso a destra. Dopo <see cref="ShowTime"/> sfuma e si toglie da sola;
-/// un tocco la salta subito.
+/// la scimmietta al centro, il logo Gea piccolo in basso a destra, il tasto info in basso a sinistra.
+/// Dopo <see cref="ShowTime"/> sfuma e si toglie da sola; un tocco la salta subito, tranne sul tasto info,
+/// che apre la pagina About (e intanto la splash non scade: si toglie quando l'About si chiude).
 /// </summary>
 /// <remarks>
 /// È un pannello sopra la tastiera, dentro la stessa finestra, non una finestra separata:
@@ -38,7 +39,13 @@ internal sealed class SplashView : Grid
     private const double GeaWidth = 18;       // % della larghezza
     private const double EdgeMargin = 4;      // % dal bordo, per scritta e logo Gea
 
+    private const double InfoIconSize = 30;
+
     private bool closing;
+    private bool aboutOpen;   // con l'About aperto il conto alla rovescia non chiude
+
+    /// <summary>Tasto info: chi ascolta apre l'About e, quando si chiude, chiama l'azione ricevuta.</summary>
+    public event Action<Action>? AboutRequested;
 
     public SplashView()
     {
@@ -68,21 +75,13 @@ internal sealed class SplashView : Grid
             columns: [100 - GeaWidth - EdgeMargin, GeaWidth, EdgeMargin], rows: [90 - edgeV, 10, edgeV],
             Picture("Gea.png", HorizontalAlignment.Right, VerticalAlignment.Bottom), column: 1, row: 1);
 
-        var note = new TextBlock
-        {
-            Text = "prototipo",
-            FontSize = 12,
-            Foreground = Brushes.Gray,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(16, 0, 0, 12),
-        };
+        var info = InfoKey();
 
         var content = new Panel();
         content.Children.Add(monkey);
         content.Children.Add(name);
         content.Children.Add(gea);
-        content.Children.Add(note);
+        content.Children.Add(info);
 
         var card = new Border
         {
@@ -101,7 +100,50 @@ internal sealed class SplashView : Grid
     }
 
     /// <summary>Fa partire il conto alla rovescia (all'apertura della finestra).</summary>
-    public void Start() => DispatcherTimer.RunOnce(Close, ShowTime);
+    public void Start() => DispatcherTimer.RunOnce(() => { if (!aboutOpen) Close(); }, ShowTime);
+
+    /// <summary>Tasto info, in basso a sinistra: al rilascio sopra di esso apre l'About.</summary>
+    private Border InfoKey()
+    {
+        var key = new Border
+        {
+            Width = 64,
+            Height = 64,
+            Margin = new Thickness(14),
+            CornerRadius = new CornerRadius(32),
+            Background = Brushes.Transparent,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Child = new TextBlock
+            {
+                Text = Icons.Info,
+                FontFamily = Icons.Font,
+                FontSize = InfoIconSize,
+                Foreground = Brushes.Gray,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false,
+            },
+        };
+        IPointer? pressed = null;
+        key.PointerPressed += (_, e) =>
+        {
+            pressed = e.Pointer;
+            e.Pointer.Capture(key);
+            e.Handled = true;   // non salta la splash
+        };
+        key.PointerReleased += (_, e) =>
+        {
+            if (e.Pointer != pressed) return;
+            pressed = null;
+            e.Pointer.Capture(null);
+            e.Handled = true;
+            if (!new Rect(key.Bounds.Size).Contains(e.GetPosition(key)) || closing) return;
+            aboutOpen = true;
+            AboutRequested?.Invoke(Close);
+        };
+        return key;
+    }
 
     /// <summary>Sfuma e si toglie; da subito i tocchi passano alla tastiera.</summary>
     private void Close()
