@@ -7,6 +7,15 @@
     <Nullable>enable</Nullable>
     <RootNamespace>MonKey.Spike</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>   <!-- P/Invoke di espeak-ng -->
+    <Version>0.1.0</Version>                      <!-- la legge anche installer\Build-Setup.ps1 -->
+    <Product>MonKey</Product>
+    <Company>Gea Informatica S.r.l.</Company>
+    <Copyright>© Gea Informatica S.r.l.</Copyright>
+    <ApplicationIcon>MonKey.ico</ApplicationIcon>   <!-- generata da installer\Make-Images.ps1 -->
+
+    <!-- uiAccess solo nella build da firmare (-p:UiAccess=true): senza firma e Program Files non parte. -->
+    <ApplicationManifest Condition="'$(UiAccess)' == 'true'">app.uiaccess.manifest</ApplicationManifest>
+    <ApplicationManifest Condition="'$(UiAccess)' != 'true'">app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>

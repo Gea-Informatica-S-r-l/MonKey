@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manifest della build firmata (dotnet publish -p:UiAccess=true): uiAccess="true" permette di inviare input
+     alle applicazioni avviate come amministratore e di stare sopra il menu Start.
+     Windows lo rispetta solo se l'eseguibile è firmato con un certificato attendibile e sta in una cartella
+     protetta (Program Files); altrimenti l'avvio fallisce con l'errore 0x8007202B. Per questo la build di prova
+     usa app.manifest. I due file devono restare uguali tranne uiAccess. -->
+<assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
+  <assemblyIdentity version="1.0.0.0" name="MonKey.app" />
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
+    <security>
+      <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
+        <requestedExecutionLevel level="asInvoker" uiAccess="true" />
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+    <application>
+      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}" />   <!-- Windows 10 e 11 -->
+    </application>
+  </compatibility>
+</assembly>

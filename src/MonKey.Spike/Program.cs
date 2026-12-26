@@ -7,8 +7,8 @@ namespace MonKey.Spike;
 internal static class Program
 {
     /// <summary>
-    /// Argomento facoltativo: indice dello schermo su cui aprire la tastiera (0, 1, ...).
-    /// Senza argomento usa il primo schermo che non è il principale.
+    /// Argomento facoltativo: indice dello schermo su cui aprire la tastiera (0, 1, ...), e niente procedura del
+    /// primo avvio. Senza argomento: al primo avvio la procedura (schermo, tocco, voce), poi lo schermo scelto lì.
     /// </summary>
     [STAThread]
     public static void Main(string[] args) =>
@@ -29,8 +29,20 @@ internal sealed class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            var settings = Settings.Load(Settings.DefaultPath);
             int? screen = desktop.Args is { Length: > 0 } a && int.TryParse(a[0], out var n) ? n : null;
-            desktop.MainWindow = new KeyboardWindow(screen);
+            if (screen == null && !settings.FirstRunDone)
+            {
+                // Primo avvio: prima schermo e tocco, ognuno con le sue finestre; poi la tastiera con voce e fine.
+                new FirstRun.ScreenSetup(settings, _ =>
+                {
+                    var keyboard = new KeyboardWindow(settings, null, firstRun: true);
+                    desktop.MainWindow = keyboard;
+                    keyboard.Show();
+                }).Start();
+            }
+            else
+                desktop.MainWindow = new KeyboardWindow(settings, screen);
         }
         base.OnFrameworkInitializationCompleted();
     }

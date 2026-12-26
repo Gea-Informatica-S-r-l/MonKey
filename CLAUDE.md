@@ -26,7 +26,7 @@ Il progetto è un **prototipo** (`MonKey.Spike`) che verifica i punti tecnici ri
 - invio di tasti e combinazioni;
 - cursore virtuale col touchpad.
 
-Non è ancora l'app definitiva: niente installazione, niente firma, niente macOS.
+Non è ancora l'app definitiva: c'è un setup per Windows (versione di prova, non firmata), niente firma, niente macOS.
 
 ## Come lavoriamo
 
@@ -40,8 +40,8 @@ Non è ancora l'app definitiva: niente installazione, niente firma, niente macOS
 
 ```powershell
 dotnet build C:\Git\MonKey\src\MonKey.Spike
-dotnet run --project C:\Git\MonKey\src\MonKey.Spike          # tastiera sul primo schermo non principale
-dotnet run --project C:\Git\MonKey\src\MonKey.Spike -- 1     # indice dello schermo esplicito
+dotnet run --project C:\Git\MonKey\src\MonKey.Spike          # primo avvio guidato la prima volta, poi lo schermo scelto lì
+dotnet run --project C:\Git\MonKey\src\MonKey.Spike -- 1     # indice dello schermo esplicito, niente primo avvio
 ```
 
 La voce ha bisogno di file che non stanno in git (troppo grandi), in `third_party/` nella radice del repository; senza, MonKey funziona muto:
@@ -51,7 +51,20 @@ pwsh C:\Git\MonKey\tools\Get-PiperVoices.ps1    # voci Serena e Riccardo (~140 M
 pwsh C:\Git\MonKey\tools\Build-EspeakNg.ps1     # espeak-ng compilato (serve Visual Studio con C++ e CMake)
 ```
 
-Il touch va associato allo schermo giusto in Windows: Pannello di controllo > Impostazioni Tablet PC > Configura.
+Il touch va associato allo schermo giusto in Windows: Pannello di controllo > Impostazioni Tablet PC > Configura (è `MultiDigiMon.exe`).
+
+### Setup per Windows
+
+```powershell
+pwsh C:\Git\MonKey\installer\Build-Setup.ps1                                   # versione di prova: non firmata, uiAccess=false
+pwsh C:\Git\MonKey\installer\Build-Setup.ps1 -Sign -CertThumbprint <impronta>  # firmata, uiAccess=true
+```
+
+- Servono `third_party/` (voci ed espeak-ng) e Inno Setup 6.7 (`winget install JRSoftware.InnoSetup`, si installa per l'utente in `%LOCALAPPDATA%\Programs\Inno Setup 6`).
+- Pubblica con il profilo `Properties/PublishProfiles/win-x64.pubxml` (self-contained, niente trimming perché SAPI usa `dynamic`; fuori simboli nativi, `.lib` e Riccardo) in `publish\win-x64`, poi compila `installer\MonKey.iss` in `publish\setup\MonKey-Setup-<versione>.exe` (~142 MB). La versione sta nel `.csproj`.
+- Setup in italiano: licenza GPL-3.0 con "accetto", voci (Serena inclusa, Riccardo scaricato durante l'installazione con SHA-256: URL e impronte vanno tenuti allineati con `tools/Get-PiperVoices.ps1`), icona sul desktop, avvio all'accesso (non spuntato, chiave `Run` di HKLM). Cartella fissa in Program Files (requisito di `uiAccess`). Editore Gea Informatica S.r.l.; `AppId` da non cambiare mai. Disinstallando chiede se cancellare `%LOCALAPPDATA%\MonKey` (predefinito No).
+- `uiAccess`: `app.manifest` (false) e `app.uiaccess.manifest` (true, scelto con `-p:UiAccess=true`) vanno tenuti uguali tranne quell'attributo. Con `uiAccess=true` un eseguibile non firmato o fuori da Program Files non parte (0x8007202B).
+- Icona e immagini del setup si rigenerano da `img/Logo.png` con `installer\Make-Images.ps1`.
 
 ## Stack
 
@@ -71,8 +84,12 @@ Differenze di Avalonia 12 già incontrate:
 
 | File | Responsabilità |
 |---|---|
-| `Program.cs` | Avvio Avalonia, `App`, argomento opzionale con l'indice dello schermo |
-| `KeyboardWindow.cs` | Finestra principale: a tutto schermo sul monitor touch, mai attiva; ⚙ (opzioni) e ✕ (chiudi, rosso), metà colonna ciascuno, messi dalla vista nella barra in alto; apre opzioni e conferma della chiusura come pannelli sopra la tastiera; crea predizione, touchpad e tastiera; azzera i suggerimenti a ogni clic e cambio di finestra attiva |
+| `Program.cs` | Avvio Avalonia, `App`, argomento opzionale con l'indice dello schermo; senza argomento e con il primo avvio non finito parte `ScreenSetup`, poi la tastiera |
+| `FirstRun/ScreenSetup.cs` | Primo avvio, passi 1–2, prima della tastiera: una `ScreenSetupWindow` per schermo (numerati da sinistra), scelta dello schermo (saltata con uno solo), prova del tocco (saltata senza digitalizzatori touch): MonKey vede su quale finestra arriva il tocco; se non è quella scelta, "Abbina il tocco" nasconde le pagine e apre `MultiDigiMon.exe -touch`. Alla fine salva lo schermo e apre la tastiera |
+| `FirstRun/ScreenSetupWindow.cs` | Pagina a tutto schermo del primo avvio: numero grande e ✓ arancione; poi cerchio da toccare, Abbina il tocco, Salta. Nella prova del tocco tutte le finestre mostrano la stessa pagina, così i tasti si raggiungono anche col tocco non abbinato (Windows lo porta nella stessa posizione relativa sull'altro schermo). Testi delle spiegazioni in costanti in cima |
+| `FirstRun/ReadyView.cs` | Primo avvio, passo 4, sopra la tastiera: "MonKey è pronto", ⚙ per cambiare le scelte, ✓ dove c'è ⇄; con ✓ il primo avvio è finito |
+| `Native/WindowsTouchSetup.cs` | C'è un touch (`SM_MAXIMUMTOUCHES`); `MultiDigiMon.exe -touch` (chiede sempre l'amministratore) atteso fino alla chiusura |
+| `KeyboardWindow.cs` | Finestra principale: a tutto schermo sul monitor touch, mai attiva; ⚙ (opzioni) e ✕ (chiudi, rosso), metà colonna ciascuno, messi dalla vista nella barra in alto; apre opzioni e conferma della chiusura come pannelli sopra la tastiera; crea predizione, touchpad e tastiera; al primo avvio, al posto della splash, la scheda voce delle opzioni da sola (passo 3) e `ReadyView`; il tasto ↻ delle opzioni rifà il primo avvio facendo ripartire MonKey; azzera i suggerimenti a ogni clic e cambio di finestra attiva |
 | `Keyboard/KeyboardState.cs` | Stato: pagina visibile, sottopagina 1/2-2/2 (simboli, emoticon, frasi), gruppo di frasi scelto, modalità voce, modificatori (`Off`/`Once`/`Locked`), Fn, modalità lente; evento `Changed` |
 | `Keyboard/KeyboardController.cs` | Cosa fa ogni tasto: applica i modificatori, invia, aggiorna lo stato e il buffer di scrittura; suggerimenti (con le maiuscole giuste) e loro accettazione; clic del mouse sulla punta del cursore virtuale |
 | `Keyboard/KeyboardLayouts.cs` | Le pagine come elenchi dichiarativi di `KeyDef` (riga, colonna, larghezza, etichetta, azione, stile). **Per spostare un tasto si cambia qui** |
@@ -90,8 +107,8 @@ Differenze di Avalonia 12 già incontrate:
 | `Prediction/TypingBuffer.cs` | Ciò che MonKey ha scritto dall'ultimo azzeramento: parola in corso, parole precedenti della frase; apprende ogni parola finita |
 | `SplashView.cs` | Splash all'avvio, pannello sopra la tastiera nella stessa finestra (non ruba il fuoco): riquadro chiaro con angoli arrotondati, un terzo dello schermo, centrato sulla tastiera velata; dentro scritta MonKey in alto a sinistra, scimmietta al centro, logo Gea in basso a destra, tasto info in basso a sinistra (apre l'About; intanto la splash non scade e si chiude con l'About). 4 s, poi sfuma; un tocco la salta |
 | `AboutView.cs` | Pagina About: riquadro chiaro come la splash (3/4 × 86% della finestra) sopra la tastiera velata, nella stessa finestra; a sinistra scritta, scimmietta, versione, licenza GPL-3.0, indirizzo del codice su GitHub, © Gea Informatica S.r.l.; a destra i crediti di componenti, dati e voci (da tenere allineati con `Licenses/README.md`); ✓ arancione in basso a destra, al rilascio |
-| `Settings.cs` | Opzioni dell'utente in `%LOCALAPPDATA%\MonKey\settings.json` (JSON, nomi camelCase), salvate a ogni modifica con evento `Changed`; file mancante o rovinato = predefiniti, valori fuori dai limiti riportati dentro. Oggi: altezza della barra dei suggerimenti (0,28–0,8 di una fila, predefinita 0,36), che la vista applica subito; voce (`serena`), volume (1–10) e velocità (0,8 / 1 / 1,25) |
-| `OptionsView.cs` | Pagina opzioni (⚙): pannello che copre la tastiera nella stessa finestra, striscia alta quanto la barra più griglia 8 × 4 allineata ai tasti; colonna 1 due tab a sola icona (voce, tastiera) e info, che apre la pagina About, ✓ arancione dove sulla tastiera c'è ⇄. I tasti seguono il dito come sulla tastiera (scivolamento, rilascio, annullamento uscendo). Si apre sulla scheda voce: Serena / Riccardo (grigia se mancano i file) / voce di Windows (icona del computer e nome; tocchi ripetuti passano da una voce di Windows all'altra, grigia se non ce ne sono), volume con − / + e gradini, velocità 0,8× / 1× / 1,25×, ▶ che legge una frase di prova. Scheda tastiera: altezza della barra con − / + e barra a gradini, la striscia in alto fa da anteprima con tre suggerimenti "Abc". |
+| `Settings.cs` | Opzioni dell'utente in `%LOCALAPPDATA%\MonKey\settings.json` (JSON, nomi camelCase), salvate a ogni modifica con evento `Changed`; file mancante o rovinato = predefiniti, valori fuori dai limiti riportati dentro. Oggi: schermo della tastiera (`keyboardScreen`, "X,Y,larghezza,altezza" in pixel fisici; se non c'è più, il primo schermo non principale) e primo avvio finito (`firstRunDone`); altezza della barra dei suggerimenti (0,28–0,8 di una fila, predefinita 0,36), che la vista applica subito; voce (`serena`), volume (1–10) e velocità (0,8 / 1 / 1,25) |
+| `OptionsView.cs` | Pagina opzioni (⚙): pannello che copre la tastiera nella stessa finestra, striscia alta quanto la barra più griglia 8 × 4 allineata ai tasti; colonna 1 due tab a sola icona (voce, tastiera), info, che apre la pagina About, e ↻ in basso, che rifà il primo avvio; ✓ arancione dove sulla tastiera c'è ⇄. I tasti seguono il dito come sulla tastiera (scivolamento, rilascio, annullamento uscendo). Si apre sulla scheda voce: Serena / Riccardo (grigia se mancano i file) / voce di Windows (icona del computer e nome; tocchi ripetuti passano da una voce di Windows all'altra, grigia se non ce ne sono), volume con − / + e gradini, velocità 0,8× / 1× / 1,25×, ▶ che legge una frase di prova. Scheda tastiera: altezza della barra con − / + e barra a gradini, la striscia in alto fa da anteprima con tre suggerimenti "Abc". |
 | `PhraseEditorWindow.cs` | Finestra di modifica delle frasi (✎ della pagina frasi): finestra normale, che prende il fuoco, al centro dello schermo delle applicazioni; una sola alla volta, si chiude con la tastiera. ✎ riporta la tastiera alle lettere normali e apre la finestra sul gruppo scelto, con una frase nuova vuota e il cursore già nella casella (aggiungere una frase non chiede clic); frecce su/giù nelle caselle cambiano elemento. Gruppi a sinistra, frasi a destra; sotto ogni elenco la casella per scrivere e i comandi a sola icona (aggiungi, elimina con secondo clic entro 3 s, su, giù, ▶). Invio in una frase (non vuota) ne aggiunge una sotto. Ogni modifica si salva subito (vuoti esclusi) |
 | `Icons.cs` | Glifi delle icone dei comandi (⚙, ✕, ✓, −, +, tab) dal carattere Segoe Fluent Icons / Segoe MDL2 Assets; su macOS servirà un'altra fonte |
 | `CloseConfirmView.cs` | Conferma della chiusura (✕ nella barra): riquadro sopra la tastiera velata, nella stessa finestra, largo e alto metà, in alto a destra; due tasti, Chiudi rosso a sinistra e Annulla a destra (sotto il dito che ha appena toccato ✕, così un doppio tocco annulla); partono al rilascio sullo stesso tasto |
@@ -268,5 +285,5 @@ Ctrl | ←     | ↓   | →      | * | 0 | # | ⇄
 - **Pagina opzioni e voce** (mockup concordato il 26/12/2026, a piccoli passi). Fatto: ⚙ e grande ✕ nella barra (niente parole sui comandi, per poter tradurre l'app), pannello con i tab e ✓, schede voce e tastiera, voce Piper in .NET, pagina About (da opzioni e splash), correzione del testo prima di espeak-ng, dati di espeak-ng ridotti all'italiano (0,9 MB invece di 19), voce di Windows come ripiego (terza casella della scheda voce). Da provare al tocco: scheda voce (scelta, volume, velocità, ▶) e qualità della voce dalle casse; spessore delle icone. Resta:
   - frasi pronte (mockup v3 concordato): fatte pagina frasi, modalità voce e finestra di modifica (da provare). Con un solo schermo la finestra di modifica finisce sotto la tastiera (topmost);
   - primo uso della voce subito dopo l'avvio: ~2,4 s se la voce sta ancora caricando (poi ~0,1–0,3 s).
-- Passaggio all'app vera: `uiAccess`, firma, installazione, avvio automatico.
+- Passaggio all'app vera: setup di prova e primo avvio fatti e provati dall'utente (installazione, schermo, tocco con `MultiDigiMon.exe -touch`, voce, fine); restano certificato di firma da decidere con Gea, nome dell'eseguibile (oggi `MonKey.Spike.exe`).
 - Porting macOS: implementazioni di invio input e di finestra non attivante dietro interfacce comuni.

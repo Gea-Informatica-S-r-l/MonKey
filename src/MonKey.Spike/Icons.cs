@@ -30,4 +30,5 @@ internal static class Icons
     public const string Delete = "\uE74D";      // cestino
     public const string Up = "\uE74A";          // freccia su
     public const string Down = "\uE74B";        // freccia giù
+    public const string Refresh = "\uE72C";     // frecce in cerchio: rifà il primo avvio
 }

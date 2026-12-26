@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using MonKey.Spike.FirstRun;
 using MonKey.Spike.Input;
 using MonKey.Spike.Keyboard;
 using MonKey.Spike.Native;
@@ -39,7 +40,8 @@ internal sealed class KeyboardWindow : Window
     private readonly CursorOverlay overlay = new();
     private readonly VirtualCursor cursor;
     private readonly KeyboardController keys;
-    private readonly Settings settings = Settings.Load(Settings.DefaultPath);   // opzioni dell'utente
+    private readonly Settings settings;   // opzioni dell'utente
+    private readonly bool firstRun;       // ultimi passi del primo avvio (voce, fine) al posto della splash
     // La voce: file accanto all'eseguibile (voci in Voices/, espeak-ng-data/), caricata in sottofondo all'avvio.
     // Più, come ripiego, le voci di Windows (SAPI). Ogni motore ha la sua uscita audio.
     private readonly ISpeech speech = new CombinedSpeech(
@@ -51,8 +53,12 @@ internal sealed class KeyboardWindow : Window
     private readonly PhraseBook phrases = PhraseBook.Load(PhraseBook.DefaultPath);   // frasi pronte
     private PixelRect appScreen;          // lo schermo delle applicazioni (non quello della tastiera)
 
-    public KeyboardWindow(int? screenIndex)
+    /// <param name="screenIndex">Schermo della tastiera dalla riga di comando; <c>null</c> = quello delle opzioni.</param>
+    /// <param name="firstRun">Mostra i passi voce e fine del primo avvio invece della splash.</param>
+    public KeyboardWindow(Settings settings, int? screenIndex, bool firstRun = false)
     {
+        this.settings = settings;
+        this.firstRun = firstRun;
         Title = "MonKey";
         Topmost = true;
         ShowActivated = false;
@@ -90,7 +96,8 @@ internal sealed class KeyboardWindow : Window
             cursor.Reset(new POINT { X = appScreen.Center.X, Y = appScreen.Center.Y });
             overlay.Show();
             foregroundTimer.Start();
-            splash.Start();
+            if (firstRun) ShowFirstRunVoice();
+            else splash.Start();
         };
         splash.AboutRequested += OpenAbout;
         ApplySpeechSettings();
@@ -130,7 +137,8 @@ internal sealed class KeyboardWindow : Window
         var all = Screens.All;
         var target = screenIndex is int i && i >= 0 && i < all.Count
             ? all[i]
-            : all.FirstOrDefault(s => !s.IsPrimary) ?? all[0];
+            : all.FirstOrDefault(s => Settings.ScreenKey(s.Bounds) == settings.KeyboardScreen)   // scelto al primo avvio
+              ?? all.FirstOrDefault(s => !s.IsPrimary) ?? all[0];
         appScreen = (all.FirstOrDefault(s => s.Bounds != target.Bounds) ?? target).Bounds;
         WindowStartupLocation = WindowStartupLocation.Manual;
         Position = target.Bounds.Position + new PixelPoint(40, 40);
@@ -195,7 +203,7 @@ internal sealed class KeyboardWindow : Window
 
         // La splash sta sopra la tastiera, nella stessa finestra (non attivante), e si toglie da sola.
         root.Children.Add(keyboard);
-        root.Children.Add(splash);
+        if (!firstRun) root.Children.Add(splash);
         return root;
     }
 
@@ -237,8 +245,45 @@ internal sealed class KeyboardWindow : Window
     {
         if (root.Children.OfType<OptionsView>().Any()) return;
         OptionsView? view = null;
-        view = new OptionsView(settings, speech, () => root.Children.Remove(view!), () => OpenAbout());
+        view = new OptionsView(settings, speech, () => root.Children.Remove(view!), () => OpenAbout(), SetupAgain);
         root.Children.Add(view);
+    }
+
+    /// <summary>Primo avvio, passo 3: la scheda voce delle opzioni da sola; ✓ porta alla fine.</summary>
+    private void ShowFirstRunVoice()
+    {
+        OptionsView? voice = null;
+        voice = new OptionsView(settings, speech, () =>
+        {
+            speech.Stop();
+            root.Children.Remove(voice!);
+            ShowFirstRunReady();
+        }, () => OpenAbout(), firstRun: true);
+        root.Children.Add(voice);
+    }
+
+    /// <summary>Primo avvio, passo 4: "MonKey è pronto"; con ✓ la procedura è finita e non si ripete.</summary>
+    private void ShowFirstRunReady()
+    {
+        ReadyView? ready = null;
+        ready = new ReadyView(settings, () =>
+        {
+            root.Children.Remove(ready!);
+            settings.FirstRunDone = true;
+        });
+        root.Children.Add(ready);
+    }
+
+    /// <summary>
+    /// Tasto delle opzioni che rifà la procedura del primo avvio: MonKey riparte da capo, perché la scelta dello
+    /// schermo vuole le sue finestre su tutti gli schermi prima della tastiera.
+    /// </summary>
+    private void SetupAgain()
+    {
+        settings.FirstRunDone = false;
+        if (Environment.ProcessPath is { } exe)
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false });
+        Close();
     }
 
     /// <summary>Pagina About, sopra tutto (anche sopra opzioni e splash); <paramref name="closed"/> alla chiusura.</summary>

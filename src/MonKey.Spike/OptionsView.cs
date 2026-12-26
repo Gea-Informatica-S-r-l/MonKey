@@ -63,17 +63,25 @@ internal sealed class OptionsView : Grid
     private readonly ISpeech speech;
     private readonly Action close;
     private readonly Action openAbout;
+    private readonly Action? setupAgain;
+    private readonly bool firstRun;
     private readonly List<OptionKey> keys = new();
     private Tab tab = Tab.Voice;
     private OptionKey? current;       // tasto evidenziato
     private IPointer? activePointer;  // si segue un dito alla volta
 
-    public OptionsView(Settings settings, ISpeech speech, Action close, Action openAbout)
+    /// <param name="close">✓: chiude le opzioni (nel primo avvio: passo successivo).</param>
+    /// <param name="setupAgain">Tasto che rifà la procedura del primo avvio; <c>null</c> = nessun tasto.</param>
+    /// <param name="firstRun">Passo voce del primo avvio: solo la scheda voce, senza tab né info.</param>
+    public OptionsView(Settings settings, ISpeech speech, Action close, Action openAbout,
+        Action? setupAgain = null, bool firstRun = false)
     {
         this.settings = settings;
         this.speech = speech;
         this.close = close;
         this.openAbout = openAbout;
+        this.setupAgain = setupAgain;
+        this.firstRun = firstRun;
         Background = PanelBrush;   // copre la tastiera: nessun tocco arriva sotto
         Margin = new Thickness(6);
         ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*,*,*,*");
@@ -106,10 +114,18 @@ internal sealed class OptionsView : Grid
         header.Margin = new Thickness(KeyGap * 3, 0, 0, 0);
         Place(header, 0, 7, 1);
 
-        AddTab(Tab.Voice, Icons.Volume, 1);
-        AddTab(Tab.Keyboard, Icons.Keyboard, 2);
-        // Info non è una scheda: apre la pagina About sopra le opzioni.
-        AddKey(IconText(Icons.Info, TabIconSize, LightText), KeyBrush, openAbout, 3, 0);
+        if (firstRun)
+            Place(IconText(Icons.Volume, TabIconSize, DimText), 1, 0, 1);   // solo per dire di che passo si tratta
+        else
+        {
+            AddTab(Tab.Voice, Icons.Volume, 1);
+            AddTab(Tab.Keyboard, Icons.Keyboard, 2);
+            // Info non è una scheda: apre la pagina About sopra le opzioni.
+            AddKey(IconText(Icons.Info, TabIconSize, LightText), KeyBrush, openAbout, 3, 0);
+            // Rifà la procedura del primo avvio (schermo, tocco, voce): lontano da ✓, in basso a sinistra.
+            if (setupAgain != null)
+                AddKey(IconText(Icons.Refresh, TabIconSize, LightText), KeyBrush, setupAgain, 4, 0);
+        }
 
         if (tab == Tab.Voice) BuildVoiceTab();
         if (tab == Tab.Keyboard) BuildKeyboardTab();

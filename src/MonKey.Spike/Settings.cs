@@ -34,6 +34,8 @@ internal sealed class Settings
     private string voice = DefaultVoice;
     private int volume = MaxVolume;
     private double speed = 1.0;
+    private string? keyboardScreen;
+    private bool firstRunDone;
 
     private Settings(string? file) => this.file = file;
 
@@ -67,6 +69,27 @@ internal sealed class Settings
         set => Set(ref speed, NearestSpeed(value));
     }
 
+    /// <summary>
+    /// Schermo della tastiera come "X,Y,larghezza,altezza" in pixel fisici (scelto al primo avvio); <c>null</c> o uno
+    /// schermo che non c'è più = il primo schermo che non è il principale.
+    /// </summary>
+    public string? KeyboardScreen
+    {
+        get => keyboardScreen;
+        set => Set(ref keyboardScreen, string.IsNullOrWhiteSpace(value) ? null : value);
+    }
+
+    /// <summary>Come si scrive uno schermo in <see cref="KeyboardScreen"/>.</summary>
+    public static string ScreenKey(Avalonia.PixelRect bounds) =>
+        FormattableString.Invariant($"{bounds.X},{bounds.Y},{bounds.Width},{bounds.Height}");
+
+    /// <summary>La procedura del primo avvio è finita (schermo, tocco, voce).</summary>
+    public bool FirstRunDone
+    {
+        get => firstRunDone;
+        set => Set(ref firstRunDone, value);
+    }
+
     /// <summary>Percorso predefinito del file delle opzioni.</summary>
     public static string DefaultPath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MonKey", "settings.json");
@@ -85,6 +108,8 @@ internal sealed class Settings
                 settings.voice = string.IsNullOrWhiteSpace(data.Voice) ? DefaultVoice : data.Voice;
                 settings.volume = Math.Clamp(data.Volume, MinVolume, MaxVolume);
                 settings.speed = NearestSpeed(data.Speed);
+                settings.keyboardScreen = string.IsNullOrWhiteSpace(data.KeyboardScreen) ? null : data.KeyboardScreen;
+                settings.firstRunDone = data.FirstRunDone;
             }
         }
         catch (JsonException) { }               // file rovinato: opzioni predefinite
@@ -115,7 +140,11 @@ internal sealed class Settings
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             // Prima un file temporaneo, poi lo scambio: un'interruzione non lascia un file a metà.
             var temp = file + ".tmp";
-            var data = new Data { SuggestionBarHeight = suggestionBarHeight, Voice = voice, Volume = volume, Speed = speed };
+            var data = new Data
+            {
+                SuggestionBarHeight = suggestionBarHeight, Voice = voice, Volume = volume, Speed = speed,
+                KeyboardScreen = keyboardScreen, FirstRunDone = firstRunDone,
+            };
             File.WriteAllText(temp, JsonSerializer.Serialize(data, JsonOptions));
             File.Move(temp, file, overwrite: true);
         }
@@ -130,5 +159,7 @@ internal sealed class Settings
         public string? Voice { get; set; } = DefaultVoice;
         public int Volume { get; set; } = MaxVolume;
         public double Speed { get; set; } = 1.0;
+        public string? KeyboardScreen { get; set; }
+        public bool FirstRunDone { get; set; }
     }
 }
