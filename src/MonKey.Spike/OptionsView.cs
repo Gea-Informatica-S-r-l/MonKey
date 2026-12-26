@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using MonKey.Spike.Speech;
+using MonKey.Spike.Update;
 
 namespace MonKey.Spike;
 
@@ -39,6 +40,8 @@ internal sealed class OptionsView : Grid
     private const string SampleWord = "Abc";    // non una parola: niente da tradurre
     private const double VoiceNameSize = 40;
     private const double SpeedSize = 40;
+    private const double VersionSize = 36;
+    private const double DotSize = 18;           // punto arancione dell'aggiornamento
     // Frase della prova della voce. È contenuto, non un comando: con le altre lingue verrà dal file della lingua.
     private const string TrySentence = "Ciao, questa è la mia voce.";
 
@@ -55,7 +58,7 @@ internal sealed class OptionsView : Grid
     private static readonly IBrush LightText = Rgb(0xEE, 0xEE, 0xEE);
     private static readonly IBrush DimText = Rgb(0x8A, 0x92, 0xA0);
 
-    private enum Tab { Voice, Keyboard }
+    private enum Tab { Voice, Keyboard, System }
 
     private sealed record OptionKey(Border Body, IBrush BaseBrush, Action Action);
 
@@ -64,6 +67,7 @@ internal sealed class OptionsView : Grid
     private readonly Action close;
     private readonly Action openAbout;
     private readonly Action? setupAgain;
+    private readonly UpdateChecker? updater;
     private readonly bool firstRun;
     private readonly List<OptionKey> keys = new();
     private Tab tab = Tab.Voice;
@@ -71,16 +75,18 @@ internal sealed class OptionsView : Grid
     private IPointer? activePointer;  // si segue un dito alla volta
 
     /// <param name="close">✓: chiude le opzioni (nel primo avvio: passo successivo).</param>
-    /// <param name="setupAgain">Tasto che rifà la procedura del primo avvio; <c>null</c> = nessun tasto.</param>
+    /// <param name="setupAgain">Tasto della scheda sistema che rifà la procedura del primo avvio.</param>
+    /// <param name="updater">Aggiornamenti per la scheda sistema; <c>null</c> = senza scheda sistema.</param>
     /// <param name="firstRun">Passo voce del primo avvio: solo la scheda voce, senza tab né info.</param>
     public OptionsView(Settings settings, ISpeech speech, Action close, Action openAbout,
-        Action? setupAgain = null, bool firstRun = false)
+        Action? setupAgain = null, UpdateChecker? updater = null, bool firstRun = false)
     {
         this.settings = settings;
         this.speech = speech;
         this.close = close;
         this.openAbout = openAbout;
         this.setupAgain = setupAgain;
+        this.updater = updater;
         this.firstRun = firstRun;
         Background = PanelBrush;   // copre la tastiera: nessun tocco arriva sotto
         Margin = new Thickness(6);
@@ -93,7 +99,12 @@ internal sealed class OptionsView : Grid
             RoutingStrategies.Bubble);
 
         settings.Changed += Build;
-        DetachedFromVisualTree += (_, _) => settings.Changed -= Build;
+        if (updater != null) updater.Changed += Build;
+        DetachedFromVisualTree += (_, _) =>
+        {
+            settings.Changed -= Build;
+            if (updater != null) updater.Changed -= Build;
+        };
         Build();
     }
 
@@ -122,15 +133,111 @@ internal sealed class OptionsView : Grid
             AddTab(Tab.Keyboard, Icons.Keyboard, 2);
             // Info non è una scheda: apre la pagina About sopra le opzioni.
             AddKey(IconText(Icons.Info, TabIconSize, LightText), KeyBrush, openAbout, 3, 0);
-            // Rifà la procedura del primo avvio (schermo, tocco, voce): lontano da ✓, in basso a sinistra.
-            if (setupAgain != null)
-                AddKey(IconText(Icons.Refresh, TabIconSize, LightText), KeyBrush, setupAgain, 4, 0);
+            if (updater != null) AddSystemTab();
         }
 
         if (tab == Tab.Voice) BuildVoiceTab();
         if (tab == Tab.Keyboard) BuildKeyboardTab();
+        if (tab == Tab.System) BuildSystemTab();
 
         AddKey(IconText(Icons.Check, ActionIconSize, Brushes.Black), DoneBrush, close, 4, 7);
+    }
+
+    /// <summary>Scheda sistema, in basso nella colonna 1, con il punto arancione se c'è un aggiornamento.</summary>
+    private void AddSystemTab()
+    {
+        var content = new Grid();
+        content.Children.Add(IconText(Icons.System, TabIconSize, LightText));
+        if (updater!.HasNews) content.Children.Add(Dot());
+        AddKey(content, tab == Tab.System ? SelectedTabBrush : KeyBrush, () => { tab = Tab.System; Build(); }, 4, 0);
+    }
+
+    /// <summary>Punto arancione in alto a destra di un tasto: c'è un aggiornamento.</summary>
+    public static Control Dot() => new Avalonia.Controls.Shapes.Ellipse
+    {
+        Width = DotSize,
+        Height = DotSize,
+        Fill = DoneBrush,
+        HorizontalAlignment = HorizontalAlignment.Right,
+        VerticalAlignment = VerticalAlignment.Top,
+        Margin = new Thickness(DotSize / 2),
+        IsHitTestVisible = false,
+    };
+
+    /// <summary>
+    /// Sistema: ↻ che rifà il primo avvio; controllo automatico degli aggiornamenti sì / no; versione installata e,
+    /// accanto, il tasto dell'aggiornamento (cerca, versione nuova da installare, scaricamento, controllo, errore).
+    /// Per MonKey non installato dal setup (sviluppo) gli aggiornamenti sono grigi.
+    /// </summary>
+    private void BuildSystemTab()
+    {
+        var u = updater!;
+        Place(IconText(Icons.Refresh, ActionIconSize, DimText), 1, 1, 1);
+        if (setupAgain != null)
+            AddKey(IconText(Icons.Refresh, ActionIconSize, LightText), KeyBrush, setupAgain, 1, 2, 2);
+
+        Place(IconText(Icons.Globe, ActionIconSize, DimText), 2, 1, 1);
+        bool check = settings.CheckUpdates ?? u.CheckByDefault;
+        if (u.Enabled)
+        {
+            AddKey(IconText(Icons.Check, ActionIconSize, LightText), check ? SelectedChoiceBrush : KeyBrush,
+                () => settings.CheckUpdates = true, 2, 2, 2);
+            AddKey(IconText(Icons.Close, ActionIconSize, LightText), !check ? SelectedChoiceBrush : KeyBrush,
+                () => settings.CheckUpdates = false, 2, 4, 2);
+        }
+        else
+        {
+            Place(Body(IconText(Icons.Check, ActionIconSize, DimText), SuggestionBrush), 2, 2, 2);
+            Place(Body(IconText(Icons.Close, ActionIconSize, DimText), SuggestionBrush), 2, 4, 2);
+        }
+
+        Place(IconText(Icons.Tag, ActionIconSize, DimText), 3, 1, 1);
+        Place(Body(Label(u.CurrentVersion.ToString(3), VersionSize, LightText), SuggestionBrush), 3, 2, 2);
+        if (!u.Enabled) return;
+        if (u.AvailableVersion != null) Place(IconText(Icons.Forward, ActionIconSize, DimText), 3, 4, 1);
+        var newVersion = u.AvailableVersion?.ToString(3) ?? "";
+        switch (u.State)
+        {
+            case UpdateState.Available:
+                AddKey(IconWithText(Icons.Download, newVersion, Brushes.Black), DoneBrush, () => _ = u.InstallAsync(), 3, 5, 2);
+                break;
+            case UpdateState.Failed when u.AvailableVersion != null:
+                AddKey(IconWithText(Icons.Warning, newVersion, Brushes.Black), DoneBrush, () => _ = u.InstallAsync(), 3, 5, 2);
+                break;
+            case UpdateState.Downloading:
+                Place(Body(ProgressFill(u.Progress), SuggestionBrush), 3, 5, 2);
+                break;
+            case UpdateState.Verifying:
+                Place(Body(IconText(Icons.Shield, ActionIconSize, LightText), SuggestionBrush), 3, 5, 2);
+                break;
+            case UpdateState.Checking:
+                Place(Body(Label("…", VersionSize, LightText), SuggestionBrush), 3, 5, 2);
+                break;
+            default:   // mai controllato, già aggiornato, controllo non riuscito: un tocco cerca adesso
+                var icon = u.State switch { UpdateState.UpToDate => Icons.Check, UpdateState.Failed => Icons.Warning, _ => Icons.Search };
+                AddKey(IconText(icon, ActionIconSize, LightText), KeyBrush, () => _ = u.CheckAsync(), 3, 5, 2);
+                break;
+        }
+    }
+
+    /// <summary>Icona e testo affiancati (es. freccia giù e numero di versione).</summary>
+    private static TextBlock IconWithText(string icon, string text, IBrush foreground)
+    {
+        var label = Label("", VersionSize, foreground);
+        label.Inlines!.Add(new Run(icon) { FontFamily = Icons.Font });
+        label.Inlines.Add(new Run("  " + text));
+        return label;
+    }
+
+    /// <summary>Scaricamento: il tasto si riempie da sinistra, con la percentuale.</summary>
+    private static Control ProgressFill(double progress)
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions($"{Math.Max(progress, 0.001).ToString(System.Globalization.CultureInfo.InvariantCulture)}*,{Math.Max(1 - progress, 0.001).ToString(System.Globalization.CultureInfo.InvariantCulture)}*") };
+        grid.Children.Add(new Border { Background = StepOnBrush, CornerRadius = new CornerRadius(10) });
+        var percent = Label($"{(int)(progress * 100)}%", VersionSize, LightText);
+        SetColumnSpan(percent, 2);
+        grid.Children.Add(percent);
+        return grid;
     }
 
     private void AddTab(Tab which, string icon, int row) =>

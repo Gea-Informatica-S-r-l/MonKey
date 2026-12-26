@@ -1,4 +1,7 @@
 ; Setup di MonKey per Windows (Inno Setup 6.7).
+; Aggiornamenti: MonKey (Update\UpdateChecker.cs) scarica il setup di una release e lo avvia con
+;   /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /restart=1
+; usando le scelte dell'installazione precedente; con /restart=1 alla fine riapre MonKey.
 ; Non si compila a mano: lo fa installer\Build-Setup.ps1, che pubblica l'app e passa
 ;   /DAppVersion=0.1.0  /DPublishDir=...\publish\win-x64  [/DSign /Smonkey=...]
 ; Con /DSign il setup e il programma di disinstallazione vengono firmati con il comando "monkey" (signtool).
@@ -11,7 +14,7 @@
 #endif
 
 #define AppName "MonKey"
-#define AppExe "MonKey.Spike.exe"
+#define AppExe "MonKey.exe"
 #define Publisher "Gea Informatica S.r.l."
 #define RepoUrl "https://github.com/Gea-Informatica-S-r-l/MonKey"
 
@@ -87,6 +90,7 @@ Name: "riccardo"; Description: "Riccardo, voce maschile (da scaricare, 28 MB)"; 
 [Tasks]
 Name: "desktopicon"; Description: "Crea un'icona sul desktop"
 Name: "autostart"; Description: "Avvia MonKey all'accesso a Windows"; Flags: unchecked
+Name: "updates"; Description: "Controlla su internet se ci sono aggiornamenti (si può cambiare dalle opzioni)"
 
 [Files]
 ; Tutta la cartella pubblicata (self-contained: .NET, Avalonia, ONNX Runtime, espeak-ng, dizionari, licenze, Serena).
@@ -94,6 +98,13 @@ Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 ; Riccardo, scaricato in {tmp} dalla pagina di download (vedi [Code]); se il download non è riuscito si salta.
 Source: "{tmp}\{#RiccardoOnnx}"; DestDir: "{app}\Voices"; Components: riccardo; Flags: external ignoreversion skipifsourcedoesntexist
 Source: "{tmp}\{#RiccardoJson}"; DestDir: "{app}\Voices"; Components: riccardo; Flags: external ignoreversion skipifsourcedoesntexist
+
+[InstallDelete]
+; Fino alla 0.1.0 l'eseguibile si chiamava MonKey.Spike.exe: aggiornando, i file col nome vecchio si tolgono.
+Type: files; Name: "{app}\MonKey.Spike.exe"
+Type: files; Name: "{app}\MonKey.Spike.dll"
+Type: files; Name: "{app}\MonKey.Spike.deps.json"
+Type: files; Name: "{app}\MonKey.Spike.runtimeconfig.json"
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
@@ -103,14 +114,40 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 ; Avvio all'accesso, per tutti gli utenti del computer (si può spegnere da Gestione attività > App di avvio).
 Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#AppName}"; \
   ValueData: """{app}\{#AppExe}"""; Tasks: autostart; Flags: uninsdeletevalue
+; Senza l'opzione, un avvio automatico lasciato da un'installazione precedente si toglie.
+Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "{#AppName}"; \
+  Flags: deletevalue; Tasks: not autostart
+
+; Controllo degli aggiornamenti scelto qui: MonKey lo usa finché l'utente non sceglie nelle opzioni.
+Root: HKLM; Subkey: "Software\MonKey"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\MonKey"; ValueType: dword; ValueName: "CheckUpdates"; ValueData: 1; Tasks: updates
+Root: HKLM; Subkey: "Software\MonKey"; ValueType: dword; ValueName: "CheckUpdates"; ValueData: 0; Tasks: not updates
 
 [Run]
 ; Parte come l'utente che ha avviato il setup, non come amministratore.
 Filename: "{app}\{#AppExe}"; Description: "Avvia MonKey adesso"; Flags: postinstall nowait skipifsilent runasoriginaluser
+; Aggiornamento avviato da MonKey (/restart=1): lo riapre, sempre come l'utente che lo stava usando.
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: RestartRequested
 
 [Code]
 var
   DownloadPage: TDownloadWizardPage;
+
+function RestartRequested: Boolean;
+begin
+  Result := ExpandConstant('{param:restart|0}') = '1';
+end;
+
+// Riccardo già installato e intatto (aggiornamento): non serve scaricarlo di nuovo.
+function RiccardoInstalled: Boolean;
+var
+  Onnx, Json: String;
+begin
+  Onnx := ExpandConstant('{app}\Voices\{#RiccardoOnnx}');
+  Json := ExpandConstant('{app}\Voices\{#RiccardoJson}');
+  Result := FileExists(Onnx) and FileExists(Json) and
+    (CompareText(GetSHA256OfFile(Onnx), '{#RiccardoOnnxSha}') = 0) and (CompareText(GetSHA256OfFile(Json), '{#RiccardoJsonSha}') = 0);
+end;
 
 procedure InitializeWizard;
 begin
@@ -123,7 +160,7 @@ end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
-  if (CurPageID = wpReady) and WizardIsComponentSelected('riccardo') then begin
+  if (CurPageID = wpReady) and WizardIsComponentSelected('riccardo') and not RiccardoInstalled then begin
     DownloadPage.Clear;
     DownloadPage.Add('{#VoicesUrl}/riccardo/x_low/{#RiccardoOnnx}', '{#RiccardoOnnx}', '{#RiccardoOnnxSha}');
     DownloadPage.Add('{#VoicesUrl}/riccardo/x_low/{#RiccardoJson}', '{#RiccardoJson}', '{#RiccardoJsonSha}');

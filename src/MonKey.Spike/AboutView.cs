@@ -20,7 +20,9 @@ namespace MonKey.Spike;
 /// </remarks>
 internal sealed class AboutView : Grid
 {
-    private const string Version = "0.1";
+    // Versione dell'eseguibile (<Version> nel .csproj), la stessa del setup e degli aggiornamenti.
+    private static readonly string Version =
+        (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 1, 0)).ToString(3);
     private const string SourceUrl = "https://github.com/Gea-Informatica-S-r-l/MonKey";
 
     // Dimensioni del riquadro rispetto alla finestra, e caratteri.
@@ -148,7 +150,7 @@ internal sealed class AboutView : Grid
 
     private static Image Picture(string asset, double maxWidth) => new()
     {
-        Source = new Bitmap(AssetLoader.Open(new Uri($"avares://MonKey.Spike/Assets/{asset}"))),
+        Source = new Bitmap(AssetLoader.Open(new Uri($"avares://MonKey/Assets/{asset}"))),
         MaxWidth = maxWidth,
         HorizontalAlignment = HorizontalAlignment.Left,
         Stretch = Stretch.Uniform,

@@ -169,7 +169,7 @@ internal sealed class SplashView : Grid
 
     private static Image Picture(string file, HorizontalAlignment horizontal, VerticalAlignment vertical) => new()
     {
-        Source = new Bitmap(AssetLoader.Open(new Uri($"avares://MonKey.Spike/Assets/{file}"))),
+        Source = new Bitmap(AssetLoader.Open(new Uri($"avares://MonKey/Assets/{file}"))),
         Stretch = Stretch.Uniform,
         HorizontalAlignment = horizontal,
         VerticalAlignment = vertical,

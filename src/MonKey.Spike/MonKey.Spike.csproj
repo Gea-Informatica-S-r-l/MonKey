@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>MonKey.Spike</RootNamespace>
+    <AssemblyName>MonKey</AssemblyName>          <!-- eseguibile MonKey.exe; progetto e namespace restano MonKey.Spike -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>   <!-- P/Invoke di espeak-ng -->
     <Version>0.1.0</Version>                      <!-- la legge anche installer\Build-Setup.ps1 -->
     <Product>MonKey</Product>
@@ -25,7 +26,7 @@
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />   <!-- voce Piper -->
   </ItemGroup>
 
-  <!-- Immagini della splash, incluse nell'eseguibile (avares://MonKey.Spike/Assets/...). -->
+  <!-- Immagini della splash, incluse nell'eseguibile (avares://MonKey/Assets/..., col nome dell'assembly). -->
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>

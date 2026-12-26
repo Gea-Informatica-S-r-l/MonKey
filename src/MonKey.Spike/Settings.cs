@@ -36,6 +36,7 @@ internal sealed class Settings
     private double speed = 1.0;
     private string? keyboardScreen;
     private bool firstRunDone;
+    private bool? checkUpdates;
 
     private Settings(string? file) => this.file = file;
 
@@ -90,6 +91,16 @@ internal sealed class Settings
         set => Set(ref firstRunDone, value);
     }
 
+    /// <summary>
+    /// Controllo automatico degli aggiornamenti scelto dall'utente nelle opzioni; <c>null</c> = non ancora scelto,
+    /// vale quello dell'installazione (casella del setup).
+    /// </summary>
+    public bool? CheckUpdates
+    {
+        get => checkUpdates;
+        set => Set(ref checkUpdates, value);
+    }
+
     /// <summary>Percorso predefinito del file delle opzioni.</summary>
     public static string DefaultPath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MonKey", "settings.json");
@@ -110,6 +121,7 @@ internal sealed class Settings
                 settings.speed = NearestSpeed(data.Speed);
                 settings.keyboardScreen = string.IsNullOrWhiteSpace(data.KeyboardScreen) ? null : data.KeyboardScreen;
                 settings.firstRunDone = data.FirstRunDone;
+                settings.checkUpdates = data.CheckUpdates;
             }
         }
         catch (JsonException) { }               // file rovinato: opzioni predefinite
@@ -143,7 +155,7 @@ internal sealed class Settings
             var data = new Data
             {
                 SuggestionBarHeight = suggestionBarHeight, Voice = voice, Volume = volume, Speed = speed,
-                KeyboardScreen = keyboardScreen, FirstRunDone = firstRunDone,
+                KeyboardScreen = keyboardScreen, FirstRunDone = firstRunDone, CheckUpdates = checkUpdates,
             };
             File.WriteAllText(temp, JsonSerializer.Serialize(data, JsonOptions));
             File.Move(temp, file, overwrite: true);
@@ -161,5 +173,6 @@ internal sealed class Settings
         public double Speed { get; set; } = 1.0;
         public string? KeyboardScreen { get; set; }
         public bool FirstRunDone { get; set; }
+        public bool? CheckUpdates { get; set; }
     }
 }

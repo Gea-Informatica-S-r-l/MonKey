@@ -66,7 +66,7 @@ if (-not (Test-Path (Join-Path $publish 'Voices\it_IT-serena-high.onnx'))) { thr
 # Firma dei file di MonKey (gli altri, .NET e ONNX Runtime, sono già firmati da Microsoft)
 $signArgs = @('sign', '/sha1', $CertThumbprint, '/fd', 'sha256', '/tr', $TimestampUrl, '/td', 'sha256')
 if ($Sign) {
-    $own = 'MonKey.Spike.exe', 'MonKey.Spike.dll', 'espeak-ng.dll' | ForEach-Object { Join-Path $publish $_ }
+    $own = 'MonKey.exe', 'MonKey.dll', 'espeak-ng.dll' | ForEach-Object { Join-Path $publish $_ }
     & $signtool @signArgs @own
     if ($LASTEXITCODE) { throw 'Firma non riuscita' }
 }

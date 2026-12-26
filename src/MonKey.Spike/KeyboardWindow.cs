@@ -13,6 +13,7 @@ using MonKey.Spike.Native;
 using MonKey.Spike.Phrases;
 using MonKey.Spike.Prediction;
 using MonKey.Spike.Speech;
+using MonKey.Spike.Update;
 using static MonKey.Spike.Native.Win32;
 
 namespace MonKey.Spike;
@@ -52,6 +53,9 @@ internal sealed class KeyboardWindow : Window
         new SystemSpeech(new SapiSynthesizer(), new WaveOutPlayer()));
     private readonly PhraseBook phrases = PhraseBook.Load(PhraseBook.DefaultPath);   // frasi pronte
     private PixelRect appScreen;          // lo schermo delle applicazioni (non quello della tastiera)
+    // Aggiornamenti da GitHub Releases (solo per MonKey installato dal setup); punto arancione su ⚙ se ce n'è uno.
+    private readonly UpdateChecker updater = new(new WindowsInstallation());
+    private readonly Control updateDot = OptionsView.Dot();
 
     /// <param name="screenIndex">Schermo della tastiera dalla riga di comando; <c>null</c> = quello delle opzioni.</param>
     /// <param name="firstRun">Mostra i passi voce e fine del primo avvio invece della splash.</param>
@@ -98,12 +102,16 @@ internal sealed class KeyboardWindow : Window
             foregroundTimer.Start();
             if (firstRun) ShowFirstRunVoice();
             else splash.Start();
+            updater.Start(() => settings.CheckUpdates ?? updater.CheckByDefault);
         };
         splash.AboutRequested += OpenAbout;
         ApplySpeechSettings();
         settings.Changed += ApplySpeechSettings;
 
         keys.PhraseEditorRequested += OpenPhraseEditor;
+        updateDot.IsVisible = false;
+        updater.Changed += () => updateDot.IsVisible = updater.HasNews;
+        updater.SetupStarted += Close;   // il setup aggiorna e riapre MonKey
 
         Closed += (_, _) =>
         {
@@ -188,7 +196,7 @@ internal sealed class KeyboardWindow : Window
         // Tutto lo schermo è la tastiera. La barra in alto la disegna la tastiera stessa:
         // suggerimenti sulle colonne 1-6, qui ⚙ (opzioni) e ✕ (chiudi) per la colonna 8.
         // Il touchpad lo mostra la tastiera (pressione prolungata su ⇄).
-        var options = BarButton(Icons.Settings, KeyButtonBrush);
+        var options = BarButton(Icons.Settings, KeyButtonBrush, updateDot);
         options.Click += (_, _) => OpenOptions();
         var exit = BarButton(Icons.Close, CloseButtonBrush);
         exit.Click += (_, _) => AskToClose();
@@ -208,18 +216,21 @@ internal sealed class KeyboardWindow : Window
     }
 
     /// <summary>Pulsante della barra in alto con un'icona grande (⚙, ✕).</summary>
-    private static Button BarButton(string icon, IBrush background)
+    private static Button BarButton(string icon, IBrush background, Control? badge = null)
     {
+        var content = new Grid();
+        content.Children.Add(new TextBlock
+        {
+            Text = icon,
+            FontFamily = Icons.Font,
+            FontSize = BarIconSize,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        if (badge != null) content.Children.Add(badge);
         var button = new Button
         {
-            Content = new TextBlock
-            {
-                Text = icon,
-                FontFamily = Icons.Font,
-                FontSize = BarIconSize,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            },
+            Content = content,
             Focusable = false,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
@@ -245,7 +256,7 @@ internal sealed class KeyboardWindow : Window
     {
         if (root.Children.OfType<OptionsView>().Any()) return;
         OptionsView? view = null;
-        view = new OptionsView(settings, speech, () => root.Children.Remove(view!), () => OpenAbout(), SetupAgain);
+        view = new OptionsView(settings, speech, () => root.Children.Remove(view!), () => OpenAbout(), SetupAgain, updater);
         root.Children.Add(view);
     }
 
