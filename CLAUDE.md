@@ -103,10 +103,11 @@ Differenze di Avalonia 12 già incontrate:
 | `Speech/ISpeech.cs` | Interfaccia della voce: voci disponibili, voce scelta, velocità, volume, `Speak` (interrompe la frase in corso), `Stop` |
 | `Speech/PiperSpeech.cs` | Voce con Piper: carica in sottofondo la voce scelta (~1 s) e la tiene in memoria; sintesi frase per frase su un altro thread, così la prima frase suona mentre si calcola la seconda; la voce vecchia si chiude solo fra due frasi; errori solo nell'output di debug |
 | `Speech/PiperVoice.cs` | Una voce Piper (modello ONNX + JSON): fonemi → id → ONNX Runtime → audio normalizzato; porting di piper-tts 1.9.2 (`voice.py`), id identici a Python su 40 frasi |
+| `Speech/TextNormalizer.cs` | Testo pronto per espeak-ng (solo italiano): abbreviazioni (dott., sig.ra, ecc.), ore (8:05 → 8 e 5), date (25/12/2026), euro coi centesimi, ordinali (il 1° → primo) e gradi (5° → 5 gradi), unità dopo un numero (mg, ml, kg, ...), numeri lunghi o con lo zero davanti cifra per cifra; toglie emoticon e faccine ASCII (la voce non le legge) |
 | `Speech/Espeak.cs` | Fonemi IPA da espeak-ng con `espeak_TextToPhonemesWithTerminator` (punteggiatura e fine frase), come `phonemize_espeak.py` di Piper |
 | `Speech/IAudioOutput.cs` | Uscita audio per piattaforma: blocchi accodati, `Stop` |
 | `Native/WaveOutPlayer.cs` | Uscita audio Windows con waveOut (PCM 16 bit mono, dispositivo predefinito), blocchi liberati appena suonati |
-| `tools/Get-PiperVoices.ps1`, `tools/Build-EspeakNg.ps1` | Preparano `third_party/` (fuori da git): voci da Hugging Face con impronte SHA-256; espeak-ng al commit di Piper `724808c`, libreria condivisa con runtime C statico, più `espeak-ng-data`. Il progetto li copia accanto all'eseguibile (`Voices/`, `espeak-ng.dll`, `espeak-ng-data/`) |
+| `tools/Get-PiperVoices.ps1`, `tools/Build-EspeakNg.ps1` | Preparano `third_party/` (fuori da git): voci da Hugging Face con impronte SHA-256; espeak-ng al commit di Piper `724808c`, libreria condivisa con runtime C statico, più `espeak-ng-data`. Il progetto li copia accanto all'eseguibile (`Voices/`, `espeak-ng.dll`, `espeak-ng-data/` con i soli dati dell'italiano: per un'altra lingua vanno aggiunti nel `.csproj`) |
 | `Native/Win32.cs` | Dichiarazioni P/Invoke |
 
 ## Decisioni tecniche (e perché)
@@ -261,11 +262,9 @@ Ctrl | ←     | ↓   | →      | * | 0 | # | ⇄
   - la lista viene da sottotitoli di film: le parolacce sono escluse da `it.blocked.txt` (108 parole del dizionario). Restano proponibili apposta le parole mediche usate anche come insulto ("spastico") e gli insulti lievi;
   - CC BY-SA 4.0 del dizionario: attribuzione in `SOURCES.md`, in `Licenses/README.md` e nella pagina About, stessa licenza per il file modificato;
   - riservatezza: le parole scritte con MonKey (anche in un campo password) finiscono nel file di apprendimento.
-- **Pagina opzioni e voce** (mockup concordato il 26/12/2026, a piccoli passi). Fatto: ⚙ e grande ✕ nella barra (niente parole sui comandi, per poter tradurre l'app), pannello con i tab e ✓, schede voce e tastiera, voce Piper in .NET, pagina About (da opzioni e splash). Da provare al tocco: scheda voce (scelta, volume, velocità, ▶) e qualità della voce dalle casse; spessore delle icone. Resta:
+- **Pagina opzioni e voce** (mockup concordato il 26/12/2026, a piccoli passi). Fatto: ⚙ e grande ✕ nella barra (niente parole sui comandi, per poter tradurre l'app), pannello con i tab e ✓, schede voce e tastiera, voce Piper in .NET, pagina About (da opzioni e splash), correzione del testo prima di espeak-ng, dati di espeak-ng ridotti all'italiano (0,9 MB invece di 19). Da provare al tocco: scheda voce (scelta, volume, velocità, ▶) e qualità della voce dalle casse; spessore delle icone. Resta:
   - voce di Windows come ripiego (terza scelta della scheda voce, oggi vuota): SAPI con `System.Speech` o WinRT;
   - frasi pronte (mockup v3 concordato): fatte pagina frasi, modalità voce e finestra di modifica (da provare). Con un solo schermo la finestra di modifica finisce sotto la tastiera (topmost);
-  - normalizzazione del testo prima di espeak-ng (oggi "dott." chiude la frase e "1°" diventa "uno gradi");
-  - dati di espeak-ng ridotti alla sola lingua usata (oggi 18 MB, tutte le lingue);
   - primo uso della voce subito dopo l'avvio: ~2,4 s se la voce sta ancora caricando (poi ~0,1–0,3 s).
 - Passaggio all'app vera: `uiAccess`, firma, installazione, avvio automatico.
 - Porting macOS: implementazioni di invio input e di finestra non attivante dietro interfacce comuni.

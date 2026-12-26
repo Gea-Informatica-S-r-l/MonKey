@@ -31,10 +31,17 @@
 
   <!-- Voce: voci Piper ed espeak-ng, fuori da git in third_party (tools/Get-PiperVoices.ps1, tools/Build-EspeakNg.ps1).
        Se mancano MonKey funziona lo stesso, senza voce. -->
+  <PropertyGroup>
+    <EspeakData>..\..\third_party\espeak-ng\espeak-ng-data\</EspeakData>
+  </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\third_party\voices\*.onnx;..\..\third_party\voices\*.onnx.json" LinkBase="Voices" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\third_party\espeak-ng\win-x64\espeak-ng.dll" Link="espeak-ng.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\third_party\espeak-ng\win-x64\espeak-ng.dll')" />
-    <None Include="..\..\third_party\espeak-ng\espeak-ng-data\**" LinkBase="espeak-ng-data" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Dei dati di espeak-ng (19 MB, tutte le lingue) servono solo i fonemi e la lingua delle voci: per l'italiano 0,9 MB.
+         Per un'altra lingua si aggiungono il suo <lingua>_dict e il file in lang\. -->
+    <None Include="$(EspeakData)phondata;$(EspeakData)phonindex;$(EspeakData)phontab;$(EspeakData)intonations;$(EspeakData)it_dict"
+          LinkBase="espeak-ng-data" CopyToOutputDirectory="PreserveNewest" Condition="Exists('$(EspeakData)phondata')" />
+    <None Include="$(EspeakData)lang\roa\it" Link="espeak-ng-data\lang\roa\it" CopyToOutputDirectory="PreserveNewest" Condition="Exists('$(EspeakData)lang\roa\it')" />
   </ItemGroup>
 
 </Project>

@@ -88,7 +88,7 @@ internal sealed class PiperSpeech : ISpeech
             {
                 var piper = await voiceTask.ConfigureAwait(false);   // se si sta ancora caricando, aspetta
                 if (piper == null) return;
-                foreach (var phonemes in piper.Phonemize(text))
+                foreach (var phonemes in piper.Phonemize(TextNormalizer.Normalize(piper.EspeakVoice, text)))
                 {
                     if (token.IsCancellationRequested) return;
                     float[] audio;
