@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -121,14 +122,14 @@ internal sealed class OptionsView : Grid
             () => { tab = which; Build(); }, row, 0);
 
     /// <summary>
-    /// Voce: le due voci Piper (una voce senza i suoi file è grigia e non si sceglie), volume con − / + e gradini,
+    /// Voce: le due voci Piper (una voce senza i suoi file è grigia e non si sceglie) e le voci del sistema in una casella, volume con − / + e gradini,
     /// velocità fra tre scelte, ▶ che legge una frase di prova. La colonna 2 ha le icone di ogni riga.
     /// </summary>
     private void BuildVoiceTab()
     {
         Place(IconText(Icons.Contact, ActionIconSize, DimText), 1, 1, 1);
         int column = 2;
-        foreach (var v in speech.Voices)
+        foreach (var v in speech.Voices.Where(v => !v.System))
         {
             var name = Label(v.Name, VoiceNameSize, v.Available ? LightText : DimText);
             if (v.Available)
@@ -137,6 +138,7 @@ internal sealed class OptionsView : Grid
                 Place(Body(name, SuggestionBrush), 1, column, 2);
             column += 2;
         }
+        AddSystemVoiceKey(column);
 
         Place(IconText(Icons.Volume, ActionIconSize, DimText), 2, 1, 1);
         AddKey(IconText(Icons.Remove, ActionIconSize, LightText), KeyBrush, () => settings.Volume--, 2, 2);
@@ -152,6 +154,34 @@ internal sealed class OptionsView : Grid
             column++;
         }
         AddKey(IconText(Icons.Play, ActionIconSize, LightText), KeyBrush, () => speech.Speak(TrySentence), 3, 5, 3);
+    }
+
+    /// <summary>
+    /// Voci del sistema operativo in una casella: icona del computer e nome della voce. Il primo tocco sceglie
+    /// la prima, i successivi passano alla seguente. Grigia se il sistema non ha voci nella lingua.
+    /// </summary>
+    private void AddSystemVoiceKey(int column)
+    {
+        var voices = speech.Voices.Where(v => v.System).ToList();
+        int selected = voices.FindIndex(v => v.Id == settings.Voice);
+        var name = voices.Count == 0 ? "" : voices[Math.Max(selected, 0)].Name;
+        var label = new TextBlock
+        {
+            FontSize = VoiceNameSize,
+            FontWeight = FontWeight.Medium,
+            Foreground = voices.Count == 0 ? DimText : LightText,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            IsHitTestVisible = false,
+        };
+        label.Inlines!.Add(new Run(Icons.Computer) { FontFamily = Icons.Font });
+        if (name.Length > 0) label.Inlines.Add(new Run("  " + name));
+        if (voices.Count == 0)
+            Place(Body(label, SuggestionBrush), 1, column, 2);
+        else
+            AddKey(label, selected >= 0 ? SelectedChoiceBrush : KeyBrush,
+                () => settings.Voice = voices[(selected + 1) % voices.Count].Id, 1, column, 2);
     }
 
     /// <summary>Altezza della barra dei suggerimenti: − / + e una barra a gradini; la striscia in alto fa da anteprima.</summary>

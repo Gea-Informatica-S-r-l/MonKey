@@ -41,10 +41,13 @@ internal sealed class KeyboardWindow : Window
     private readonly KeyboardController keys;
     private readonly Settings settings = Settings.Load(Settings.DefaultPath);   // opzioni dell'utente
     // La voce: file accanto all'eseguibile (voci in Voices/, espeak-ng-data/), caricata in sottofondo all'avvio.
-    private readonly ISpeech speech = new PiperSpeech(
-        Path.Combine(AppContext.BaseDirectory, "Voices"),
-        Path.Combine(AppContext.BaseDirectory, "espeak-ng-data"),
-        new WaveOutPlayer());
+    // Più, come ripiego, le voci di Windows (SAPI). Ogni motore ha la sua uscita audio.
+    private readonly ISpeech speech = new CombinedSpeech(
+        new PiperSpeech(
+            Path.Combine(AppContext.BaseDirectory, "Voices"),
+            Path.Combine(AppContext.BaseDirectory, "espeak-ng-data"),
+            new WaveOutPlayer()),
+        new SystemSpeech(new SapiSynthesizer(), new WaveOutPlayer()));
     private readonly PhraseBook phrases = PhraseBook.Load(PhraseBook.DefaultPath);   // frasi pronte
     private PixelRect appScreen;          // lo schermo delle applicazioni (non quello della tastiera)
 

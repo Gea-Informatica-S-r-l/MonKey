@@ -26,6 +26,7 @@ internal static class Icons
     public const string Edit = "\uE70F";        // matita
     public const string Stop = "\uE71A";        // ■
     public const string Folder = "\uE8B7";      // cartella (gruppo di frasi)
+    public const string Computer = "\uE7F4";   // voci del sistema operativo
     public const string Delete = "\uE74D";      // cestino
     public const string Up = "\uE74A";          // freccia su
     public const string Down = "\uE74B";        // freccia giù

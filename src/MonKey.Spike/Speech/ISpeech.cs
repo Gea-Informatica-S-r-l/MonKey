@@ -1,11 +1,14 @@
 namespace MonKey.Spike.Speech;
 
-/// <summary>Una voce che MonKey sa usare; <see cref="Available"/> è falso se mancano i suoi file.</summary>
-internal sealed record VoiceInfo(string Id, string Name, bool Available);
+/// <summary>
+/// Una voce che MonKey sa usare; <see cref="Available"/> è falso se mancano i suoi file.
+/// <see cref="System"/>: voce del sistema operativo (la pagina opzioni le mette tutte in una casella).
+/// </summary>
+internal sealed record VoiceInfo(string Id, string Name, bool Available, bool System = false);
 
 /// <summary>
 /// La voce di MonKey (per chi non riesce a parlare): legge un testo dalle casse del PC.
-/// Dietro questa interfaccia c'è Piper; più avanti, come ripiego, le voci di sistema.
+/// Dietro questa interfaccia ci sono Piper e, come ripiego, le voci del sistema operativo (<see cref="CombinedSpeech"/>).
 /// </summary>
 internal interface ISpeech : IDisposable
 {
