@@ -6,12 +6,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>MonKey.Spike</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>   <!-- P/Invoke di espeak-ng -->
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.2" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />   <!-- voce Piper -->
   </ItemGroup>
 
   <!-- Immagini della splash, incluse nell'eseguibile (avares://MonKey.Spike/Assets/...). -->
@@ -24,6 +26,14 @@
     <None Include="Dictionaries\*.tsv" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Dictionaries\*.blocked.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Dictionaries\SOURCES.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Voce: voci Piper ed espeak-ng, fuori da git in third_party (tools/Get-PiperVoices.ps1, tools/Build-EspeakNg.ps1).
+       Se mancano MonKey funziona lo stesso, senza voce. -->
+  <ItemGroup>
+    <None Include="..\..\third_party\voices\*.onnx;..\..\third_party\voices\*.onnx.json" LinkBase="Voices" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\third_party\espeak-ng\win-x64\espeak-ng.dll" Link="espeak-ng.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\third_party\espeak-ng\win-x64\espeak-ng.dll')" />
+    <None Include="..\..\third_party\espeak-ng\espeak-ng-data\**" LinkBase="espeak-ng-data" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -3,6 +3,10 @@ bin/
 obj/
 publish/
 
+# Voci Piper ed espeak-ng compilato: troppo grandi per git, si preparano con
+# tools/Get-PiperVoices.ps1 e tools/Build-EspeakNg.ps1
+third_party/
+
 # Visual Studio / Rider / VS Code
 .vs/
 .idea/

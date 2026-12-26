@@ -44,13 +44,21 @@ dotnet run --project C:\Git\MonKey\src\MonKey.Spike          # tastiera sul prim
 dotnet run --project C:\Git\MonKey\src\MonKey.Spike -- 1     # indice dello schermo esplicito
 ```
 
+La voce ha bisogno di file che non stanno in git (troppo grandi), in `third_party/` nella radice del repository; senza, MonKey funziona muto:
+
+```powershell
+pwsh C:\Git\MonKey\tools\Get-PiperVoices.ps1    # voci Serena e Riccardo (~140 MB), con controllo SHA-256
+pwsh C:\Git\MonKey\tools\Build-EspeakNg.ps1     # espeak-ng compilato (serve Visual Studio con C++ e CMake)
+```
+
 Il touch va associato allo schermo giusto in Windows: Pannello di controllo > Impostazioni Tablet PC > Configura.
 
 ## Stack
 
 - **.NET 10**, C#, solution `MonKey.slnx`.
 - **Avalonia 12.2.2** con FluentTheme, tema scuro, interfaccia costruita **in codice** (niente XAML).
-- Interazione col sistema tramite **P/Invoke Win32** (`user32`, `comctl32`, `kernel32`, `advapi32`).
+- Interazione col sistema tramite **P/Invoke Win32** (`user32`, `comctl32`, `kernel32`, `advapi32`, `winmm`).
+- Voce: **Piper** in .NET con **ONNX Runtime 1.32** (NuGet `Microsoft.ML.OnnxRuntime`) ed **espeak-ng** compilato dallo stesso commit di Piper (P/Invoke).
 
 Avalonia è stato scelto per avere una sola interfaccia su Windows e macOS. La parte che parla col sistema operativo va tenuta isolata per piattaforma, così su macOS si aggiungerà un'implementazione accanto a quella Windows (`CGEvent`, `NSPanel` non attivante, permesso di Accessibilità).
 
@@ -80,8 +88,8 @@ Differenze di Avalonia 12 già incontrate:
 | `tools/Build-TatoebaNGrams.py` | Genera `<lingua>.ngrams.tsv` dalle frasi di Tatoeba (Python, `python -I`); i filtri dei nomi di repertorio e delle serie generate sono pensati per l'italiano |
 | `Prediction/TypingBuffer.cs` | Ciò che MonKey ha scritto dall'ultimo azzeramento: parola in corso, parole precedenti della frase; apprende ogni parola finita |
 | `SplashView.cs` | Splash all'avvio, pannello sopra la tastiera nella stessa finestra (non ruba il fuoco): riquadro chiaro con angoli arrotondati, un terzo dello schermo, centrato sulla tastiera velata; dentro scritta MonKey in alto a sinistra, scimmietta al centro, logo Gea in basso a destra. 4 s, poi sfuma; un tocco la salta |
-| `Settings.cs` | Opzioni dell'utente in `%LOCALAPPDATA%\MonKey\settings.json` (JSON, nomi camelCase), salvate a ogni modifica con evento `Changed`; file mancante o rovinato = predefiniti, valori fuori dai limiti riportati dentro. Oggi: altezza della barra dei suggerimenti (0,28–0,8 di una fila, predefinita 0,36), che la vista applica subito |
-| `OptionsView.cs` | Pagina opzioni (⚙): pannello che copre la tastiera nella stessa finestra, striscia alta quanto la barra più griglia 8 × 4 allineata ai tasti; colonna 1 quattro tab a sola icona (voce, frasi, tastiera, info), ✓ arancione dove sulla tastiera c'è ⇄. I tasti seguono il dito come sulla tastiera (scivolamento, rilascio, annullamento uscendo). Pronta solo la scheda tastiera: altezza della barra con − / + e barra a gradini, la striscia in alto fa da anteprima con tre suggerimenti "Abc" |
+| `Settings.cs` | Opzioni dell'utente in `%LOCALAPPDATA%\MonKey\settings.json` (JSON, nomi camelCase), salvate a ogni modifica con evento `Changed`; file mancante o rovinato = predefiniti, valori fuori dai limiti riportati dentro. Oggi: altezza della barra dei suggerimenti (0,28–0,8 di una fila, predefinita 0,36), che la vista applica subito; voce (`serena`), volume (1–10) e velocità (0,8 / 1 / 1,25) |
+| `OptionsView.cs` | Pagina opzioni (⚙): pannello che copre la tastiera nella stessa finestra, striscia alta quanto la barra più griglia 8 × 4 allineata ai tasti; colonna 1 quattro tab a sola icona (voce, frasi, tastiera, info), ✓ arancione dove sulla tastiera c'è ⇄. I tasti seguono il dito come sulla tastiera (scivolamento, rilascio, annullamento uscendo). Si apre sulla scheda voce: Serena / Riccardo (grigia se mancano i file), volume con − / + e gradini, velocità 0,8× / 1× / 1,25×, ▶ che legge una frase di prova. Scheda tastiera: altezza della barra con − / + e barra a gradini, la striscia in alto fa da anteprima con tre suggerimenti "Abc". Frasi e info ancora vuote |
 | `Icons.cs` | Glifi delle icone dei comandi (⚙, ✕, ✓, −, +, tab) dal carattere Segoe Fluent Icons / Segoe MDL2 Assets; su macOS servirà un'altra fonte |
 | `CloseConfirmView.cs` | Conferma della chiusura (✕ nella barra): pannello sopra la tastiera velata, nella stessa finestra; due tasti grandi, Chiudi rosso a sinistra e Annulla a destra (sotto il dito che ha appena toccato ✕, così un doppio tocco annulla); partono al rilascio sullo stesso tasto |
 | `Assets/` | Immagini incluse nell'eseguibile (`AvaloniaResource`): `Logo.png`, `MonKeyName.png`, `Gea.png`, ritagliate dai margini trasparenti degli originali in `img/` |
@@ -89,6 +97,13 @@ Differenze di Avalonia 12 già incontrate:
 | `CursorOverlay.cs` | Il cursore virtuale disegnato: freccia arancione trasparente al 30% (`ArrowOpacity`) in una finestrella trasparente, topmost, trasparente ai clic |
 | `Input/VirtualCursor.cs` | Posizione del cursore virtuale, sempre fuori dallo schermo della tastiera |
 | `Input/WindowsInputInjector.cs` | `SendInput`: testo Unicode, combinazioni di tasti virtuali (enum `Vk`), mouse, rotellina |
+| `Speech/ISpeech.cs` | Interfaccia della voce: voci disponibili, voce scelta, velocità, volume, `Speak` (interrompe la frase in corso), `Stop` |
+| `Speech/PiperSpeech.cs` | Voce con Piper: carica in sottofondo la voce scelta (~1 s) e la tiene in memoria; sintesi frase per frase su un altro thread, così la prima frase suona mentre si calcola la seconda; la voce vecchia si chiude solo fra due frasi; errori solo nell'output di debug |
+| `Speech/PiperVoice.cs` | Una voce Piper (modello ONNX + JSON): fonemi → id → ONNX Runtime → audio normalizzato; porting di piper-tts 1.9.2 (`voice.py`), id identici a Python su 40 frasi |
+| `Speech/Espeak.cs` | Fonemi IPA da espeak-ng con `espeak_TextToPhonemesWithTerminator` (punteggiatura e fine frase), come `phonemize_espeak.py` di Piper |
+| `Speech/IAudioOutput.cs` | Uscita audio per piattaforma: blocchi accodati, `Stop` |
+| `Native/WaveOutPlayer.cs` | Uscita audio Windows con waveOut (PCM 16 bit mono, dispositivo predefinito), blocchi liberati appena suonati |
+| `tools/Get-PiperVoices.ps1`, `tools/Build-EspeakNg.ps1` | Preparano `third_party/` (fuori da git): voci da Hugging Face con impronte SHA-256; espeak-ng al commit di Piper `724808c`, libreria condivisa con runtime C statico, più `espeak-ng-data`. Il progetto li copia accanto all'eseguibile (`Voices/`, `espeak-ng.dll`, `espeak-ng-data/`) |
 | `Native/Win32.cs` | Dichiarazioni P/Invoke |
 
 ## Decisioni tecniche (e perché)
@@ -217,11 +232,12 @@ Ctrl | ←     | ↓   | →      | * | 0 | # | ⇄
   - la lista viene da sottotitoli di film: le parolacce sono escluse da `it.blocked.txt` (108 parole del dizionario). Restano proponibili apposta le parole mediche usate anche come insulto ("spastico") e gli insulti lievi;
   - prima di distribuire l'app: rispettare CC BY-SA 4.0 del dizionario (attribuzione in `SOURCES.md`, stessa licenza per il file modificato);
   - riservatezza: le parole scritte con MonKey (anche in un campo password) finiscono nel file di apprendimento.
-- **Pagina opzioni e voce** (mockup concordato il 26/12/2026, a piccoli passi). Fatto: ⚙ e grande ✕ nella barra (niente parole sui comandi, per poter tradurre l'app), pannello con i tab e ✓, scheda tastiera. Da provare al tocco: ⚙ e ✕ nella barra, spessore delle icone, comodità di − / +. Resta:
-  - pannello sopra la tastiera velata, griglia 8 × 4: colonna 1 con quattro tab a sola icona (voce, frasi, tastiera, info), angolo in basso a destra ✓ arancione che chiude;
-  - voce: Serena (predefinita) / Riccardo / voce di Windows; volume − / + con barra a gradini (niente cursore da trascinare); velocità 0,8× / 1× / 1,25×; ▶ per provarla;
-  - frasi: la pagina le mostra per categorie, si modificano in una finestra normale sullo schermo delle applicazioni;
-  - tastiera: altezza della barra dei suggerimenti con − / +; info: apre la pagina About;
-  - voce con Piper **direttamente in .NET** (ONNX Runtime + espeak-ng compilato dallo stesso commit di Piper), dietro un'interfaccia, caricata all'avvio. Prova già fatta fuori dal repository: fonemi identici a Python su 40 frasi, primo audio di Serena 110–263 ms.
+- **Pagina opzioni e voce** (mockup concordato il 26/12/2026, a piccoli passi). Fatto: ⚙ e grande ✕ nella barra (niente parole sui comandi, per poter tradurre l'app), pannello con i tab e ✓, schede voce e tastiera, voce Piper in .NET. Da provare al tocco: scheda voce (scelta, volume, velocità, ▶) e qualità della voce dalle casse; spessore delle icone. Resta:
+  - voce di Windows come ripiego (terza scelta della scheda voce, oggi vuota): SAPI con `System.Speech` o WinRT;
+  - frasi: la pagina le mostra per categorie, si modificano in una finestra normale sullo schermo delle applicazioni; poi le due modalità (frasi pronte, testo libero nella barra con Invio che fa parlare);
+  - info: apre la pagina About (con i credits di Piper, espeak-ng, ONNX Runtime e delle voci);
+  - normalizzazione del testo prima di espeak-ng (oggi "dott." chiude la frase e "1°" diventa "uno gradi");
+  - dati di espeak-ng ridotti alla sola lingua usata (oggi 18 MB, tutte le lingue);
+  - primo uso della voce subito dopo l'avvio: ~2,4 s se la voce sta ancora caricando (poi ~0,1–0,3 s).
 - Passaggio all'app vera: `uiAccess`, firma, installazione, avvio automatico.
 - Porting macOS: implementazioni di invio input e di finestra non attivante dietro interfacce comuni.

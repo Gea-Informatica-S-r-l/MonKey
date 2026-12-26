@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using MonKey.Spike.Speech;
 
 namespace MonKey.Spike;
 
@@ -23,8 +24,9 @@ namespace MonKey.Spike;
 /// trascinando il dito fuori dalla finestra non parte niente.
 /// </para>
 /// <para>
-/// Per ora funziona la scheda tastiera (altezza della barra dei suggerimenti con − / +: la striscia in alto
-/// cambia insieme, con tre suggerimenti d'esempio). Voce, frasi e info arrivano nei passi successivi.
+/// Schede pronte: voce (Serena / Riccardo, volume a gradini, velocità 0,8× / 1× / 1,25×, ▶ per provarla) e
+/// tastiera (altezza della barra dei suggerimenti con − / +: la striscia in alto cambia insieme, con tre
+/// suggerimenti d'esempio). Frasi e info arrivano nei passi successivi.
 /// </para>
 /// </remarks>
 internal sealed class OptionsView : Grid
@@ -34,10 +36,15 @@ internal sealed class OptionsView : Grid
     private const double ActionIconSize = 56;   // ✓, −, +
     private const double SampleSize = 34;       // suggerimenti d'esempio, all'altezza predefinita della barra
     private const string SampleWord = "Abc";    // non una parola: niente da tradurre
+    private const double VoiceNameSize = 40;
+    private const double SpeedSize = 40;
+    // Frase della prova della voce. È contenuto, non un comando: con le altre lingue verrà dal file della lingua.
+    private const string TrySentence = "Ciao, questa è la mia voce.";
 
     private static readonly IBrush PanelBrush = Rgb(0x18, 0x1B, 0x22);       // come lo sfondo della finestra
     private static readonly IBrush KeyBrush = Rgb(0x34, 0x3A, 0x46);
     private static readonly IBrush SelectedTabBrush = Rgb(0x1F, 0x4E, 0x8C);
+    private static readonly IBrush SelectedChoiceBrush = Rgb(0x2F, 0x6F, 0xD6);   // voce e velocità scelte
     private static readonly IBrush DoneBrush = Rgb(0xD9, 0x82, 0x2B);        // arancione come i tasti bloccati
     private static readonly IBrush HighlightBrush = Rgb(0x5E, 0x6E, 0x8A);
     private static readonly IBrush HighlightBorderBrush = Rgb(0x8C, 0xC4, 0xFF);
@@ -52,15 +59,17 @@ internal sealed class OptionsView : Grid
     private sealed record OptionKey(Border Body, IBrush BaseBrush, Action Action);
 
     private readonly Settings settings;
+    private readonly ISpeech speech;
     private readonly Action close;
     private readonly List<OptionKey> keys = new();
-    private Tab tab = Tab.Keyboard;   // l'unica scheda già pronta
+    private Tab tab = Tab.Voice;
     private OptionKey? current;       // tasto evidenziato
     private IPointer? activePointer;  // si segue un dito alla volta
 
-    public OptionsView(Settings settings, Action close)
+    public OptionsView(Settings settings, ISpeech speech, Action close)
     {
         this.settings = settings;
+        this.speech = speech;
         this.close = close;
         Background = PanelBrush;   // copre la tastiera: nessun tocco arriva sotto
         Margin = new Thickness(6);
@@ -99,6 +108,7 @@ internal sealed class OptionsView : Grid
         AddTab(Tab.Keyboard, Icons.Keyboard, 3);
         AddTab(Tab.Info, Icons.Info, 4);
 
+        if (tab == Tab.Voice) BuildVoiceTab();
         if (tab == Tab.Keyboard) BuildKeyboardTab();
 
         AddKey(IconText(Icons.Check, ActionIconSize, Brushes.Black), DoneBrush, close, 4, 7);
@@ -107,6 +117,40 @@ internal sealed class OptionsView : Grid
     private void AddTab(Tab which, string icon, int row) =>
         AddKey(IconText(icon, TabIconSize, LightText), which == tab ? SelectedTabBrush : KeyBrush,
             () => { tab = which; Build(); }, row, 0);
+
+    /// <summary>
+    /// Voce: le due voci Piper (una voce senza i suoi file è grigia e non si sceglie), volume con − / + e gradini,
+    /// velocità fra tre scelte, ▶ che legge una frase di prova. La colonna 2 ha le icone di ogni riga.
+    /// </summary>
+    private void BuildVoiceTab()
+    {
+        Place(IconText(Icons.Contact, ActionIconSize, DimText), 1, 1, 1);
+        int column = 2;
+        foreach (var v in speech.Voices)
+        {
+            var name = Label(v.Name, VoiceNameSize, v.Available ? LightText : DimText);
+            if (v.Available)
+                AddKey(name, v.Id == settings.Voice ? SelectedChoiceBrush : KeyBrush, () => settings.Voice = v.Id, 1, column, 2);
+            else
+                Place(Body(name, SuggestionBrush), 1, column, 2);
+            column += 2;
+        }
+
+        Place(IconText(Icons.Volume, ActionIconSize, DimText), 2, 1, 1);
+        AddKey(IconText(Icons.Remove, ActionIconSize, LightText), KeyBrush, () => settings.Volume--, 2, 2);
+        Place(Body(Steps(Settings.MinVolume, Settings.MaxVolume, 1, settings.Volume), SuggestionBrush), 2, 3, 4);
+        AddKey(IconText(Icons.Add, ActionIconSize, LightText), KeyBrush, () => settings.Volume++, 2, 7);
+
+        Place(IconText(Icons.Speed, ActionIconSize, DimText), 3, 1, 1);
+        column = 2;
+        foreach (var s in Settings.SpeedChoices)
+        {
+            AddKey(Label(s.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture) + "×", SpeedSize, LightText),
+                s == settings.Speed ? SelectedChoiceBrush : KeyBrush, () => settings.Speed = s, 3, column);
+            column++;
+        }
+        AddKey(IconText(Icons.Play, ActionIconSize, LightText), KeyBrush, () => speech.Speak(TrySentence), 3, 5, 3);
+    }
 
     /// <summary>Altezza della barra dei suggerimenti: − / + e una barra a gradini; la striscia in alto fa da anteprima.</summary>
     private void BuildKeyboardTab()
@@ -238,7 +282,7 @@ internal sealed class OptionsView : Grid
         }
         current = key;
         if (current == null) return;
-        // I tasti colorati (tab scelta, ✓) restano del loro colore: cambia solo il bordo.
+        // I tasti colorati (tab e scelte selezionate, ✓) restano del loro colore: cambia solo il bordo.
         if (current.BaseBrush == KeyBrush) current.Body.Background = HighlightBrush;
         current.Body.BorderBrush = HighlightBorderBrush;
     }

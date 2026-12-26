@@ -10,6 +10,7 @@ using MonKey.Spike.Input;
 using MonKey.Spike.Keyboard;
 using MonKey.Spike.Native;
 using MonKey.Spike.Prediction;
+using MonKey.Spike.Speech;
 using static MonKey.Spike.Native.Win32;
 
 namespace MonKey.Spike;
@@ -38,6 +39,11 @@ internal sealed class KeyboardWindow : Window
     private readonly VirtualCursor cursor;
     private readonly KeyboardController keys;
     private readonly Settings settings = Settings.Load(Settings.DefaultPath);   // opzioni dell'utente
+    // La voce: file accanto all'eseguibile (voci in Voices/, espeak-ng-data/), caricata in sottofondo all'avvio.
+    private readonly ISpeech speech = new PiperSpeech(
+        Path.Combine(AppContext.BaseDirectory, "Voices"),
+        Path.Combine(AppContext.BaseDirectory, "espeak-ng-data"),
+        new WaveOutPlayer());
     private PixelRect appScreen;          // lo schermo delle applicazioni (non quello della tastiera)
 
     public KeyboardWindow(int? screenIndex)
@@ -80,9 +86,13 @@ internal sealed class KeyboardWindow : Window
             foregroundTimer.Start();
             splash.Start();
         };
+        ApplySpeechSettings();
+        settings.Changed += ApplySpeechSettings;
+
         Closed += (_, _) =>
         {
             keys.SavePrediction();
+            speech.Dispose();
             overlay.Close();
         };
         foregroundTimer.Tick += (_, _) =>
@@ -195,12 +205,20 @@ internal sealed class KeyboardWindow : Window
         return button;
     }
 
+    /// <summary>Voce, volume e velocità dalle opzioni alla voce (la voce nuova si carica in sottofondo).</summary>
+    private void ApplySpeechSettings()
+    {
+        speech.Voice = settings.Voice;
+        speech.Volume = (float)settings.Volume / Settings.MaxVolume;
+        speech.Speed = (float)settings.Speed;
+    }
+
     /// <summary>⚙: la pagina delle opzioni, sopra la tastiera nella stessa finestra.</summary>
     private void OpenOptions()
     {
         if (root.Children.OfType<OptionsView>().Any()) return;
         OptionsView? view = null;
-        view = new OptionsView(settings, () => root.Children.Remove(view!));
+        view = new OptionsView(settings, speech, () => root.Children.Remove(view!));
         root.Children.Add(view);
     }
 

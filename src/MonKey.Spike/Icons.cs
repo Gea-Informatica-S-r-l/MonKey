@@ -20,4 +20,7 @@ internal static class Icons
     public const string Message = "\uE8BD";     // fumetto
     public const string Keyboard = "\uE765";    // tastiera
     public const string Info = "\uE946";        // i in un cerchio
+    public const string Contact = "\uE77B";     // persona
+    public const string Speed = "\uEC4A";       // tachimetro
+    public const string Play = "\uE768";        // ▶
 }

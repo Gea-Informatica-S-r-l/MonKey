@@ -16,6 +16,13 @@ internal sealed class Settings
     public const double MaxSuggestionBarHeight = 0.8;
     public const double SuggestionBarHeightStep = 0.04;
 
+    // Voce: quella predefinita (identificativo di PiperSpeech), volume a gradini (10 = pieno, rispetto al volume
+    // del sistema), velocità fra tre scelte (1 = normale).
+    public const string DefaultVoice = "serena";
+    public const int MaxVolume = 10;
+    public const int MinVolume = 1;
+    public static readonly IReadOnlyList<double> SpeedChoices = [0.8, 1.0, 1.25];
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -24,6 +31,9 @@ internal sealed class Settings
 
     private readonly string? file;
     private double suggestionBarHeight = DefaultSuggestionBarHeight;
+    private string voice = DefaultVoice;
+    private int volume = MaxVolume;
+    private double speed = 1.0;
 
     private Settings(string? file) => this.file = file;
 
@@ -33,8 +43,28 @@ internal sealed class Settings
     public double SuggestionBarHeight
     {
         get => suggestionBarHeight;
-        // Arrotondato: somme ripetute del passo non devono accumulare errori (0,36 + 0,04 = 0,39999…).
-        set => Set(ref suggestionBarHeight, Math.Round(Math.Clamp(value, MinSuggestionBarHeight, MaxSuggestionBarHeight), 2));
+        set => Set(ref suggestionBarHeight, NormalizeBarHeight(value));
+    }
+
+    /// <summary>Identificativo della voce (es. "serena"); se non esiste, la voce resta muta.</summary>
+    public string Voice
+    {
+        get => voice;
+        set => Set(ref voice, string.IsNullOrWhiteSpace(value) ? DefaultVoice : value);
+    }
+
+    /// <summary>Da <see cref="MinVolume"/> a <see cref="MaxVolume"/>.</summary>
+    public int Volume
+    {
+        get => volume;
+        set => Set(ref volume, Math.Clamp(value, MinVolume, MaxVolume));
+    }
+
+    /// <summary>Una di <see cref="SpeedChoices"/>.</summary>
+    public double Speed
+    {
+        get => speed;
+        set => Set(ref speed, NearestSpeed(value));
     }
 
     /// <summary>Percorso predefinito del file delle opzioni.</summary>
@@ -50,7 +80,12 @@ internal sealed class Settings
         {
             var data = JsonSerializer.Deserialize<Data>(File.ReadAllText(file), JsonOptions);
             if (data != null)
-                settings.suggestionBarHeight = Math.Clamp(data.SuggestionBarHeight, MinSuggestionBarHeight, MaxSuggestionBarHeight);
+            {
+                settings.suggestionBarHeight = NormalizeBarHeight(data.SuggestionBarHeight);
+                settings.voice = string.IsNullOrWhiteSpace(data.Voice) ? DefaultVoice : data.Voice;
+                settings.volume = Math.Clamp(data.Volume, MinVolume, MaxVolume);
+                settings.speed = NearestSpeed(data.Speed);
+            }
         }
         catch (JsonException) { }               // file rovinato: opzioni predefinite
         catch (IOException) { }
@@ -58,9 +93,15 @@ internal sealed class Settings
         return settings;
     }
 
-    private void Set(ref double field, double value)
+    // Arrotondato: somme ripetute del passo non devono accumulare errori (0,36 + 0,04 = 0,39999…).
+    private static double NormalizeBarHeight(double value) =>
+        Math.Round(Math.Clamp(value, MinSuggestionBarHeight, MaxSuggestionBarHeight), 2);
+
+    private static double NearestSpeed(double value) => SpeedChoices.MinBy(s => Math.Abs(s - value));
+
+    private void Set<T>(ref T field, T value)
     {
-        if (field == value) return;
+        if (EqualityComparer<T>.Default.Equals(field, value)) return;
         field = value;
         Save();
         Changed?.Invoke();
@@ -74,7 +115,8 @@ internal sealed class Settings
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             // Prima un file temporaneo, poi lo scambio: un'interruzione non lascia un file a metà.
             var temp = file + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(new Data { SuggestionBarHeight = suggestionBarHeight }, JsonOptions));
+            var data = new Data { SuggestionBarHeight = suggestionBarHeight, Voice = voice, Volume = volume, Speed = speed };
+            File.WriteAllText(temp, JsonSerializer.Serialize(data, JsonOptions));
             File.Move(temp, file, overwrite: true);
         }
         catch (IOException) { }                 // le opzioni non devono mai bloccare la tastiera
@@ -85,5 +127,8 @@ internal sealed class Settings
     private sealed class Data
     {
         public double SuggestionBarHeight { get; set; } = DefaultSuggestionBarHeight;
+        public string? Voice { get; set; } = DefaultVoice;
+        public int Volume { get; set; } = MaxVolume;
+        public double Speed { get; set; } = 1.0;
     }
 }
