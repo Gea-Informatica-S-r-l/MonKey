@@ -1,5 +1,7 @@
 # MonKey
 
+**Italiano** · [English](README.en.md)
+
 Tastiera virtuale per schermo touch pensata per persone con difficoltà motorie: tasti molto grandi,
 digitazione al rilascio con correzione scivolando, lente d'ingrandimento, predizione delle parole,
 touchpad per il puntatore e una voce (Piper) con frasi pronte per chi non riesce a parlare.
