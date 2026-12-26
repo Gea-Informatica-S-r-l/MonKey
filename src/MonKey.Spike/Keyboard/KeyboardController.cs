@@ -73,11 +73,11 @@ internal sealed class KeyboardController
     {
         for (int i = 0; i < s.Erase; i++)
         {
-            injector.SendChord(Vk.Back);
+            OutputBack();
             Typing.Backspace();
         }
         var rest = s.Word[s.TypedLength..] + " ";
-        injector.SendText(rest);
+        Output(rest);
         Typing.Type(rest);
         State.ConsumeOnce();   // vale come un tasto: Caps "una volta" non resta acceso per la parola dopo
         autoSpace = true;
@@ -97,7 +97,7 @@ internal sealed class KeyboardController
     {
         if (autoSpace && text.Length == 1 && AttachingPunctuation.Contains(text[0]))
         {
-            injector.SendChord(Vk.Back);
+            OutputBack();
             Typing.Backspace();
         }
         autoSpace = false;
@@ -113,9 +113,13 @@ internal sealed class KeyboardController
         return word;
     }
 
-    /// <summary>Il cursore di testo potrebbe essersi spostato (clic, cambio di finestra): i suggerimenti ripartono.</summary>
+    /// <summary>
+    /// Il cursore di testo potrebbe essersi spostato (clic, cambio di finestra): i suggerimenti ripartono.
+    /// In modalità voce il testo sta nella striscia di MonKey, che non si sposta: niente da azzerare.
+    /// </summary>
     public void ResetTyping()
     {
+        if (State.VoiceMode) return;
         autoSpace = false;
         Typing.Reset();
     }
@@ -149,7 +153,7 @@ internal sealed class KeyboardController
         else
         {
             var text = (IsCaps ? char.ToUpperInvariant(lower) : lower).ToString();
-            injector.SendText(text);
+            Output(text);
             Typing.Type(text);
         }
         State.ConsumeOnce();
@@ -168,7 +172,7 @@ internal sealed class KeyboardController
         {
             RemoveAutoSpaceBefore(text);   // "casa ." diventa "casa."
             var sent = IsCaps ? text.ToUpperInvariant() : text;
-            injector.SendText(sent);
+            Output(sent);
             Typing.Type(sent);
         }
         State.ConsumeOnce();
@@ -179,6 +183,11 @@ internal sealed class KeyboardController
     {
         autoSpace = false;
         bool chord = IsChord;
+        if (State.VoiceMode && !chord && vk is Vk.Space or Vk.Back or Vk.Enter)
+        {
+            VoiceKey(vk);
+            return;
+        }
         SendWithModifiers(vk);
         State.ConsumeOnce();
 
@@ -250,8 +259,76 @@ internal sealed class KeyboardController
     /// <summary>✎: modifica delle frasi in una finestra sull'altro schermo (passo successivo).</summary>
     public void EditPhrases() { }
 
-    /// <summary>ABC con l'altoparlante: tastiera in modalità voce (passo successivo).</summary>
-    public void ShowVoiceKeyboard() { }
+    /// <summary>ABC con l'altoparlante: le lettere in modalità voce, con la striscia del testo.</summary>
+    public void ShowVoiceKeyboard() => EnterTextMode(voice: true);
+
+    /// <summary>ABC: le lettere normali, che scrivono nell'applicazione. Il testo della striscia resta per la prossima volta.</summary>
+    public void ShowNormalKeyboard() => EnterTextMode(voice: false);
+
+    private void EnterTextMode(bool voice)
+    {
+        autoSpace = false;
+        Typing.Reset();   // i suggerimenti ripartono: il testo di prima non è quello su cui si scrive ora
+        State.SetVoiceMode(voice);
+        State.ShowPage(KeyboardPage.Letters);
+    }
+
+    // --- Modalità voce: la striscia del testo -------------------------------------
+
+    private string voiceText = "";
+
+    /// <summary>Il testo della striscia, che ↵ fa dire.</summary>
+    public string VoiceText
+    {
+        get => voiceText;
+        private set
+        {
+            voiceText = value;
+            VoiceTextChanged?.Invoke();
+        }
+    }
+
+    public event Action? VoiceTextChanged;
+
+    /// <summary>Testo verso la striscia (modalità voce) o verso l'applicazione.</summary>
+    private void Output(string text)
+    {
+        if (State.VoiceMode) VoiceText += text;
+        else injector.SendText(text);
+    }
+
+    /// <summary>Cancella l'ultimo carattere (un'emoticon intera) della striscia, o invia ⌫ all'applicazione.</summary>
+    private void OutputBack()
+    {
+        if (!State.VoiceMode) { injector.SendChord(Vk.Back); return; }
+        if (voiceText.Length == 0) return;
+        var elements = new StringInfo(voiceText);
+        VoiceText = elements.SubstringByTextElements(0, elements.LengthInTextElements - 1);
+    }
+
+    /// <summary>␣, ⌫ e ↵ in modalità voce. I modificatori "per il prossimo tasto" si consumano come sempre.</summary>
+    private void VoiceKey(Vk vk)
+    {
+        State.ConsumeOnce();
+        switch (vk)
+        {
+            case Vk.Space:
+                VoiceText += " ";
+                Typing.Type(" ");
+                break;
+            case Vk.Back:
+                OutputBack();
+                Typing.Backspace();
+                break;
+            case Vk.Enter:
+                var text = voiceText.Trim();
+                Typing.Type("\n");   // impara l'ultima parola, poi riparte
+                Typing.Reset();
+                VoiceText = "";
+                if (text.Length > 0) SayPhrase(text);   // anche fra le ultime frasi dette
+                break;
+        }
+    }
 
     /// <summary>Tasto 1/2 - 2/2 delle pagine di simboli ed emoticon.
     public void NextSubPage(int count) => State.NextSubPage(count);

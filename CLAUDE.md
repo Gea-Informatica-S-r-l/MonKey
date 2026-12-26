@@ -73,7 +73,7 @@ Differenze di Avalonia 12 già incontrate:
 |---|---|
 | `Program.cs` | Avvio Avalonia, `App`, argomento opzionale con l'indice dello schermo |
 | `KeyboardWindow.cs` | Finestra principale: a tutto schermo sul monitor touch, mai attiva; ⚙ (opzioni) e ✕ (chiudi, rosso), metà colonna ciascuno, messi dalla vista nella barra in alto; apre opzioni e conferma della chiusura come pannelli sopra la tastiera; crea predizione, touchpad e tastiera; azzera i suggerimenti a ogni clic e cambio di finestra attiva |
-| `Keyboard/KeyboardState.cs` | Stato: pagina visibile, sottopagina 1/2-2/2 (simboli, emoticon, frasi), gruppo di frasi scelto, modificatori (`Off`/`Once`/`Locked`), Fn, modalità lente; evento `Changed` |
+| `Keyboard/KeyboardState.cs` | Stato: pagina visibile, sottopagina 1/2-2/2 (simboli, emoticon, frasi), gruppo di frasi scelto, modalità voce, modificatori (`Off`/`Once`/`Locked`), Fn, modalità lente; evento `Changed` |
 | `Keyboard/KeyboardController.cs` | Cosa fa ogni tasto: applica i modificatori, invia, aggiorna lo stato e il buffer di scrittura; suggerimenti (con le maiuscole giuste) e loro accettazione; clic del mouse sulla punta del cursore virtuale |
 | `Keyboard/KeyboardLayouts.cs` | Le pagine come elenchi dichiarativi di `KeyDef` (riga, colonna, larghezza, etichetta, azione, stile). **Per spostare un tasto si cambia qui** |
 | `Keyboard/KeyboardView.cs` | Barra in alto (colonne 1–6 suggerimenti, 7 lente, 8 ⚙ e ✕), mai ingrandita, alta quanto dice `Settings` (i caratteri della barra seguono l'altezza), sopra una finestra ritagliata con la griglia 8 × 4; ridisegna la pagina a ogni cambio di stato (dopo il click, via `Dispatcher.Post`); nella pagina touchpad mette il touchpad sulle colonne 1–7. Segue il dito: evidenziazione, scivolamento, digitazione al rilascio, pressione prolungata con riempimento. Lente: ingrandimento attorno al dito fermo, scorrimento ai bordi, ✕ per annullare (costanti `Lens*` in cima al file) |
@@ -193,8 +193,15 @@ gruppo 4 | frase             | frase             | ABC
 - la barra in alto mostra le ultime 3 frasi dette: un tocco le ripete;
 - oltre 8 frasi in un gruppo l'ultimo posto diventa 1/2; oltre 4 gruppi la colonna 1 ne mostra 3 e la quarta casella cambia blocco;
 - ■ ferma la voce; ABC torna alle lettere (al posto di ⇄);
-- ABC con l'altoparlante (tastiera in modalità voce) e ✎ (finestra di modifica sull'altro schermo) per ora non fanno niente;
+- ✎ (finestra di modifica sull'altro schermo) per ora non fa niente;
 - su ␣ la lente non parte (come su ⇄, per via della pressione prolungata).
+
+**Modalità voce** (ABC con l'altoparlante nella pagina frasi): le lettere, con una **striscia del testo** sopra la barra (la barra diventa alta il doppio e i tasti si abbassano un po').
+
+- lettere, simboli, emoticon, suggerimenti, ␣ e ⌫ vanno alla striscia e non all'applicazione; ↵ (arancione con l'altoparlante) fa dire il testo, lo cancella e lo mette fra le ultime frasi dette; ␣ è arancione;
+- i suggerimenti funzionano come sempre e le parole si imparano; clic e cambio di finestra non azzerano il testo (sta in MonKey);
+- gli altri tasti (frecce, combinazioni con Ctrl, Alt, tasti F, clic) vanno all'applicazione come sempre;
+- a destra della striscia 💬 (arancione) apre le frasi; la modalità resta accesa cambiando pagina; la spegne ABC della pagina frasi; il testo non detto resta nella striscia per la volta dopo.
 
 **Touchpad** (pressione prolungata su ⇄): occupa le colonne 1–7. Ultima colonna, dall'alto: clic destro, clic sinistro, un posto **libero apposta** che separa i clic da ⇄, poi ⇄. I due tasti di clic mostrano un mouse disegnato in vettoriale (`KeyIcon`), con il pulsante da premere in arancione come il cursore virtuale. I clic partono sulla punta del cursore virtuale.
 
@@ -251,7 +258,7 @@ Ctrl | ←     | ↓   | →      | * | 0 | # | ⇄
   - riservatezza: le parole scritte con MonKey (anche in un campo password) finiscono nel file di apprendimento.
 - **Pagina opzioni e voce** (mockup concordato il 26/12/2026, a piccoli passi). Fatto: ⚙ e grande ✕ nella barra (niente parole sui comandi, per poter tradurre l'app), pannello con i tab e ✓, schede voce e tastiera, voce Piper in .NET. Da provare al tocco: scheda voce (scelta, volume, velocità, ▶) e qualità della voce dalle casse; spessore delle icone. Resta:
   - voce di Windows come ripiego (terza scelta della scheda voce, oggi vuota): SAPI con `System.Speech` o WinRT;
-  - frasi pronte (mockup v3 concordato): fatta la pagina frasi; restano la **modalità voce** (ABC + altoparlante: striscia del testo sopra la barra con 💬 a destra, lettere e suggerimenti alla striscia e non all'app, ↵ fa parlare, ␣ e ↵ arancioni, il testo detto va fra le ultime frasi) e la **finestra di modifica** di gruppi e frasi sullo schermo delle applicazioni (✎). La scheda frasi delle opzioni non serve più;
+  - frasi pronte (mockup v3 concordato): fatte la pagina frasi e la modalità voce; resta la **finestra di modifica** di gruppi e frasi sullo schermo delle applicazioni (✎). La scheda frasi delle opzioni non serve più;
   - info: apre la pagina About (con i credits di Piper, espeak-ng, ONNX Runtime e delle voci);
   - normalizzazione del testo prima di espeak-ng (oggi "dott." chiude la frase e "1°" diventa "uno gradi");
   - dati di espeak-ng ridotti alla sola lingua usata (oggi 18 MB, tutte le lingue);

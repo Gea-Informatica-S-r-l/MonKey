@@ -63,6 +63,8 @@ internal sealed class KeyboardView : Grid
     private static readonly IBrush LightText = Rgb(0xEE, 0xEE, 0xEE);
     private static readonly IBrush SuggestionBrush = Rgb(0x26, 0x2C, 0x38);
     private static readonly IBrush DimText = Rgb(0x8A, 0x92, 0xA0);
+    private static readonly IBrush VoiceStripBrush = Rgb(0x0F, 0x11, 0x15);
+    private const double VoiceStripTextSize = 40;   // testo della striscia, con la barra all'altezza predefinita
 
     // Disegni sui tasti (mouse del touchpad, lente): pulsante premuto arancione come il cursore virtuale,
     // margine fra il disegno e il bordo del tasto.
@@ -115,9 +117,11 @@ internal sealed class KeyboardView : Grid
         this.barButtons = barButtons;
         // Altezza della barra rispetto a una fila di tasti: è un'opzione, e cambia subito quando la si regola.
         RowDefinitions.Add(new RowDefinition(settings.SuggestionBarHeight, GridUnitType.Star));
+        // La barra ha due file: la striscia del testo della modalità voce (alta 0 se non c'è) e i tasti.
+        bar.RowDefinitions.Add(new RowDefinition(0, GridUnitType.Pixel));
+        bar.RowDefinitions.Add(new RowDefinition(1, GridUnitType.Star));
         settings.Changed += () =>
         {
-            RowDefinitions[0].Height = new GridLength(settings.SuggestionBarHeight, GridUnitType.Star);
             cancelKey = CreateCancelKey();   // i caratteri della barra seguono l'altezza
             QueueRender();
         };
@@ -144,6 +148,7 @@ internal sealed class KeyboardView : Grid
         controller.State.Changed += QueueRender;
         controller.Typing.Changed += QueueRender;   // i suggerimenti cambiano a ogni lettera
         controller.Phrases.Changed += QueueRender;  // frasi modificate, ultime frasi dette nella barra
+        controller.VoiceTextChanged += QueueRender; // la striscia della modalità voce
         Render();
     }
 
@@ -176,7 +181,14 @@ internal sealed class KeyboardView : Grid
         bar.Children.Clear();
         keyGrid.Children.Clear();
 
+        // Con la striscia del testo la barra è alta il doppio: i tasti sotto si abbassano un po'.
+        bool strip = KeyboardLayouts.ShowsVoiceStrip(controller.State);
+        RowDefinitions[0].Height = new GridLength(settings.SuggestionBarHeight * (strip ? 2 : 1), GridUnitType.Star);
+        bar.RowDefinitions[0].Height = strip ? new GridLength(1, GridUnitType.Star) : new GridLength(0, GridUnitType.Pixel);
+        if (strip) bar.Children.Add(CreateVoiceStrip());
+
         SetColumn(barButtons, 7);
+        SetRow(barButtons, 1);
         bar.Children.Add(barButtons);
         bar.Children.Add(cancelKey.Body);
 
@@ -198,10 +210,49 @@ internal sealed class KeyboardView : Grid
         }
     }
 
+    /// <summary>
+    /// La striscia del testo della modalità voce, sulle colonne 1-7: ciò che ↵ farà dire, con il cursore arancione.
+    /// Se il testo non ci sta se ne vede la fine. Non è un tasto: toccarla non fa niente.
+    /// </summary>
+    private Control CreateVoiceStrip()
+    {
+        double fontSize = VoiceStripTextSize * settings.SuggestionBarHeight / Settings.DefaultSuggestionBarHeight;
+        var text = new TextBlock
+        {
+            FontSize = fontSize,
+            Foreground = LightText,
+            VerticalAlignment = VerticalAlignment.Center,
+            Inlines = new InlineCollection
+            {
+                new Run(controller.VoiceText),
+                new Run("|") { Foreground = LockedBrush, FontWeight = FontWeight.Light },
+            },
+        };
+        var scroller = new ScrollViewer
+        {
+            Content = text,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+            IsHitTestVisible = false,   // il dito lo segue la vista, non lo scorrimento
+        };
+        Dispatcher.UIThread.Post(scroller.ScrollToEnd, DispatcherPriority.Background);   // dopo la misura
+        var strip = new Border
+        {
+            Child = scroller,
+            Background = VoiceStripBrush,
+            CornerRadius = new CornerRadius(14),
+            Margin = new Thickness(KeyGap),
+            Padding = new Thickness(18, 0),
+        };
+        SetRow(strip, 0);
+        SetColumnSpan(strip, 7);
+        return strip;
+    }
+
     private KeyVisual CreateKey(KeyDef def)
     {
         // Nella barra in alto i caratteri seguono l'altezza scelta (le dimensioni dei layout valgono per quella predefinita).
-        double fontSize = def.Row == KeyboardLayouts.SuggestionRow
+        double fontSize = def.Row < 0
             ? def.FontSize * settings.SuggestionBarHeight / Settings.DefaultSuggestionBarHeight
             : def.FontSize;
         var (background, foreground) = def.Style switch
@@ -274,8 +325,8 @@ internal sealed class KeyboardView : Grid
             CornerRadius = new CornerRadius(14),
             Margin = new Thickness(KeyGap),
         };
-        bool inBar = def.Row == KeyboardLayouts.SuggestionRow;
-        if (!inBar) SetRow(body, def.Row);
+        bool inBar = def.Row < 0;   // barra dei suggerimenti o striscia della modalità voce
+        SetRow(body, inBar ? (def.Row == KeyboardLayouts.VoiceStripRow ? 0 : 1) : def.Row);
         SetColumn(body, def.Column);
         SetColumnSpan(body, def.Span);
         return new KeyVisual(def, body, fill, background, inBar);

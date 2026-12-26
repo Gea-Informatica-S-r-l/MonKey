@@ -42,6 +42,9 @@ internal static class KeyboardLayouts
 
     /// <summary>Riga della barra dei suggerimenti (sopra la fila 0 dei tasti).</summary>
     public const int SuggestionRow = -1;
+
+    /// <summary>Riga della striscia del testo della modalità voce, sopra la barra.</summary>
+    public const int VoiceStripRow = -2;
     private const int SuggestionCount = 3;   // larghi due colonne ciascuno, sulle colonne 1-6
     private const double SuggestionSize = 34;
 
@@ -62,7 +65,14 @@ internal static class KeyboardLayouts
                 c.NextLensLevel, KeyStyle.ModifierLocked)
             : new KeyDef(SuggestionRow, LensColumn, 1, "Zoom", FunctionSize, c.NextLensLevel, Icon: KeyIcon.Lens);
         foreach (var s in Suggestions(c)) yield return s;
+        // Modalità voce: a destra della striscia del testo, 💬 riporta alle frasi.
+        if (ShowsVoiceStrip(c.State))
+            yield return new KeyDef(VoiceStripRow, 7, 1, "", SuggestionSize, c.OpenPhrases, KeyStyle.ModifierLocked,
+                Glyph: Icons.Message);
     }
+
+    /// <summary>La striscia del testo c'è in modalità voce, tranne nella pagina frasi.</summary>
+    public static bool ShowsVoiceStrip(KeyboardState s) => s.VoiceMode && s.Page != KeyboardPage.Phrases;
 
     private static IEnumerable<KeyDef> Suggestions(KeyboardController c)
     {
@@ -99,9 +109,15 @@ internal static class KeyboardLayouts
     private static KeyDef SwitchKey(KeyboardController c, int row, int column, int span) =>
         new(row, column, span, Switch, LetterSize, c.Toggle, KeyStyle.Toggle, c.ShowTouchpad);
 
-    /// <summary>␣: tocco = spazio, pressione prolungata = pagina delle frasi pronte.</summary>
+    /// <summary>␣: tocco = spazio, pressione prolungata = pagina delle frasi pronte. Arancione in modalità voce.</summary>
     private static KeyDef SpaceKey(KeyboardController c, int row, int column, int span) =>
-        new(row, column, span, Space, LetterSize, () => c.Key(Vk.Space), LongPress: c.OpenPhrases);
+        new(row, column, span, Space, LetterSize, () => c.Key(Vk.Space),
+            c.State.VoiceMode ? KeyStyle.ModifierLocked : KeyStyle.Normal, c.OpenPhrases);
+
+    /// <summary>↵; in modalità voce è arancione con l'altoparlante e fa dire il testo della striscia.</summary>
+    private static KeyDef EnterKey(KeyboardController c, int row, int column) => c.State.VoiceMode
+        ? new(row, column, 1, "", IconSize, () => c.Key(Vk.Enter), KeyStyle.ModifierLocked, Glyph: Icons.Volume)
+        : new(row, column, 1, Enter, LetterSize, () => c.Key(Vk.Enter));
 
     // --- Pagina 1: lettere ----------------------------------------------------
     private static IEnumerable<KeyDef> Letters(KeyboardController c)
@@ -126,7 +142,7 @@ internal static class KeyboardLayouts
         yield return new KeyDef(3, 2, 1, pageLabel, FunctionSize, openPage);
         yield return SpaceKey(c, 3, 3, 2);
         yield return new KeyDef(3, 5, 1, Backspace, LetterSize, () => c.Key(Vk.Back));
-        yield return new KeyDef(3, 6, 1, Enter, LetterSize, () => c.Key(Vk.Enter));
+        yield return EnterKey(c, 3, 6);
         yield return SwitchKey(c, 3, 7, 1);
     }
 
@@ -268,7 +284,7 @@ internal static class KeyboardLayouts
         yield return new KeyDef(0, 7, 1, "", IconSize, c.EditPhrases, Glyph: Icons.Edit);
         yield return new KeyDef(1, 7, 1, "", IconSize, c.StopSpeech, Glyph: Icons.Stop);
         yield return new KeyDef(2, 7, 1, "ABC", FunctionSize, c.ShowVoiceKeyboard, KeyStyle.ModifierLocked, Glyph: Icons.Volume);
-        yield return new KeyDef(3, 7, 1, "ABC", FunctionSize, c.ShowLetters, KeyStyle.Toggle);
+        yield return new KeyDef(3, 7, 1, "ABC", FunctionSize, c.ShowNormalKeyboard, KeyStyle.Toggle);
     }
 
     // --- Pagina 2: funzioni (32 tasti singoli) --------------------------------
@@ -328,7 +344,7 @@ internal static class KeyboardLayouts
         // Colonna fissa: emoticon | ⌫ | ↵ | ⇄
         yield return new KeyDef(0, 7, 1, "😀", EmojiSize, c.OpenEmoji, KeyStyle.Emoji);
         yield return new KeyDef(1, 7, 1, Backspace, LetterSize, () => c.Key(Vk.Back));
-        yield return new KeyDef(2, 7, 1, Enter, LetterSize, () => c.Key(Vk.Enter));
+        yield return EnterKey(c, 2, 7);
         yield return SwitchKey(c, 3, 7, 1);
     }
 

@@ -26,6 +26,19 @@ internal sealed class KeyboardState
     /// <summary>Sottopagina di simboli, emoticon o frasi (0 = 1/2, 1 = 2/2...). Ogni cambio di pagina riparte da 0.</summary>
     public int SubPage { get; private set; }
 
+    /// <summary>
+    /// Modalità voce (ABC con l'altoparlante nella pagina frasi): testo, ␣ e ⌫ vanno alla striscia sopra la barra
+    /// invece che all'applicazione, e ↵ la fa dire. Resta accesa cambiando pagina; la spegne ABC della pagina frasi.
+    /// </summary>
+    public bool VoiceMode { get; private set; }
+
+    public void SetVoiceMode(bool on)
+    {
+        if (VoiceMode == on) return;
+        VoiceMode = on;
+        Changed?.Invoke();
+    }
+
     /// <summary>Gruppo di frasi scelto nella pagina frasi; resta scelto quando si torna alla pagina.</summary>
     public int PhraseGroup { get; private set; }
 
