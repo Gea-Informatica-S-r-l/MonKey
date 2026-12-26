@@ -73,11 +73,8 @@ internal sealed class KeyboardView : Grid
     private static readonly FontFamily EmojiFont = new("Segoe UI Emoji");
     private const double EmojiLineHeight = 1.4;   // altezza della riga rispetto alla dimensione del carattere
 
-    // Altezza della barra dei suggerimenti rispetto a una fila di tasti (circa il doppio della vecchia riga di stato).
-    // Più avanti diventerà un'opzione regolabile.
-    private const double SuggestionBarHeight = 0.36;
-
     private readonly KeyboardController controller;
+    private readonly Settings settings;   // altezza della barra dei suggerimenti
     private readonly Control touchpad;
     private readonly Control statusArea;
     private readonly Grid bar = Columns8();                            // barra in alto, mai ingrandita
@@ -109,12 +106,16 @@ internal sealed class KeyboardView : Grid
     private sealed record KeyVisual(KeyDef Def, Border Body, Border Fill, IBrush BaseBrush, bool InBar);
 
     /// <param name="statusArea">Diagnostica e Chiudi: nella barra in alto, colonna 8.</param>
-    public KeyboardView(KeyboardController controller, Control touchpad, Control statusArea)
+    public KeyboardView(KeyboardController controller, Settings settings, Control touchpad, Control statusArea)
     {
         this.controller = controller;
+        this.settings = settings;
         this.touchpad = touchpad;
         this.statusArea = statusArea;
-        RowDefinitions.Add(new RowDefinition(SuggestionBarHeight, GridUnitType.Star));
+        // Altezza della barra rispetto a una fila di tasti: è un'opzione, e cambia subito quando la si regola.
+        RowDefinitions.Add(new RowDefinition(settings.SuggestionBarHeight, GridUnitType.Star));
+        settings.Changed += () =>
+            RowDefinitions[0].Height = new GridLength(settings.SuggestionBarHeight, GridUnitType.Star);
         RowDefinitions.Add(new RowDefinition(4, GridUnitType.Star));
         for (int i = 0; i < 4; i++) keyGrid.RowDefinitions.Add(new RowDefinition(1, GridUnitType.Star));
         keyGrid.RenderTransformOrigin = new RelativePoint(0, 0, RelativeUnit.Absolute);

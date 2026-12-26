@@ -39,6 +39,7 @@ internal sealed class KeyboardWindow : Window
     private readonly CursorOverlay overlay = new();
     private readonly VirtualCursor cursor;
     private readonly KeyboardController keys;
+    private readonly Settings settings = Settings.Load(Settings.DefaultPath);   // opzioni dell'utente
     private PixelRect appScreen;          // lo schermo delle applicazioni (non quello della tastiera)
 
     public KeyboardWindow(int? screenIndex)
@@ -172,7 +173,7 @@ internal sealed class KeyboardWindow : Window
         statusArea.Children.Add(exit);
 
         var touchpad = new TouchpadArea(injector, cursor);
-        var keyboard = new KeyboardView(keys, touchpad, statusArea) { Margin = new Thickness(6) };
+        var keyboard = new KeyboardView(keys, settings, touchpad, statusArea) { Margin = new Thickness(6) };
 
         // La splash sta sopra la tastiera, nella stessa finestra (non attivante), e si toglie da sola.
         root.Children.Add(keyboard);
