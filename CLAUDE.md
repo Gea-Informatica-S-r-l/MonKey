@@ -34,7 +34,7 @@ Non è ancora l'app definitiva: niente installazione, niente firma, niente macOS
 - **Prima il mockup, poi il codice**: ogni cambio di layout si disegna e si concorda prima di implementarlo.
 - Le prove al tocco le fa l'utente sullo schermo vero. Claude compila e controlla che l'app parta, ma non può toccare lo schermo: un comportamento al tocco non è verificato finché l'utente non lo conferma.
 - **Il prototipo spesso è aperto mentre si lavora** e blocca l'eseguibile. Prima di compilare controlla con `Get-Process MonKey.Spike`: se gira, compila in una cartella separata (`-o $env:TEMP\MonKeyCheck`) e **non chiuderlo**; è dell'utente.
-- Commit solo su richiesta. Il repository è solo locale (ramo `main`, nessun remoto).
+- Commit e push solo su richiesta. Il repository è pubblico su GitHub: https://github.com/Gea-Informatica-S-r-l/MonKey (ramo `main`, remoto `origin`). Licenza **GNU GPL-3.0** (`LICENSE`), deliberata da Gea Informatica S.r.l.; i testi delle licenze dei componenti, dei dati e delle voci stanno in `src/MonKey.Spike/Licenses/` (copiati accanto all'eseguibile, elenco in `Licenses/README.md`): un componente o un dato nuovo va aggiunto lì e nella pagina About.
 
 ## Build ed esecuzione
 
@@ -258,7 +258,7 @@ Ctrl | ←     | ↓   | →      | * | 0 | # | ⇄
   - altezza della barra: opzione in `settings.json` (`suggestionBarHeight`), regolabile dalla scheda tastiera della pagina opzioni; i caratteri della barra la seguono;
   - altre lingue (es. `en` da `en_50k.txt` con lo stesso script) e come sceglierle;
   - la lista viene da sottotitoli di film: le parolacce sono escluse da `it.blocked.txt` (108 parole del dizionario). Restano proponibili apposta le parole mediche usate anche come insulto ("spastico") e gli insulti lievi;
-  - prima di distribuire l'app: rispettare CC BY-SA 4.0 del dizionario (attribuzione in `SOURCES.md`, stessa licenza per il file modificato);
+  - CC BY-SA 4.0 del dizionario: attribuzione in `SOURCES.md`, in `Licenses/README.md` e nella pagina About, stessa licenza per il file modificato;
   - riservatezza: le parole scritte con MonKey (anche in un campo password) finiscono nel file di apprendimento.
 - **Pagina opzioni e voce** (mockup concordato il 26/12/2026, a piccoli passi). Fatto: ⚙ e grande ✕ nella barra (niente parole sui comandi, per poter tradurre l'app), pannello con i tab e ✓, schede voce e tastiera, voce Piper in .NET. Da provare al tocco: scheda voce (scelta, volume, velocità, ▶) e qualità della voce dalle casse; spessore delle icone. Resta:
   - voce di Windows come ripiego (terza scelta della scheda voce, oggi vuota): SAPI con `System.Speech` o WinRT;

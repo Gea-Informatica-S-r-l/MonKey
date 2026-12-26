@@ -26,6 +26,7 @@
     <None Include="Dictionaries\*.tsv" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Dictionaries\*.blocked.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Dictionaries\SOURCES.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Licenses\**" CopyToOutputDirectory="PreserveNewest" />   <!-- testi delle licenze, accanto all'eseguibile -->
   </ItemGroup>
 
   <!-- Voce: voci Piper ed espeak-ng, fuori da git in third_party (tools/Get-PiperVoices.ps1, tools/Build-EspeakNg.ps1).
