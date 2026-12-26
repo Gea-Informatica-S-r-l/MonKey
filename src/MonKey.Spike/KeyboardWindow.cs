@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using MonKey.Spike.Input;
 using MonKey.Spike.Keyboard;
 using MonKey.Spike.Native;
+using MonKey.Spike.Phrases;
 using MonKey.Spike.Prediction;
 using MonKey.Spike.Speech;
 using static MonKey.Spike.Native.Win32;
@@ -44,6 +45,7 @@ internal sealed class KeyboardWindow : Window
         Path.Combine(AppContext.BaseDirectory, "Voices"),
         Path.Combine(AppContext.BaseDirectory, "espeak-ng-data"),
         new WaveOutPlayer());
+    private readonly PhraseBook phrases = PhraseBook.Load(PhraseBook.DefaultPath);   // frasi pronte
     private PixelRect appScreen;          // lo schermo delle applicazioni (non quello della tastiera)
 
     public KeyboardWindow(int? screenIndex)
@@ -64,7 +66,8 @@ internal sealed class KeyboardWindow : Window
                 NGramDictionary.Load(NGramDictionary.PathFor(PredictionLanguage)),
                 BlockedWords.Load(BlockedWords.PathFor(PredictionLanguage)),
                 Corrections.Load(Corrections.PathFor(PredictionLanguage)),
-                learned));
+                learned),
+            phrases, speech);
         cursor.Applied += keys.ResetTyping;   // un clic sposta il cursore di testo
         PlaceOnScreen(screenIndex);
         Content = BuildLayout();

@@ -2,7 +2,8 @@ namespace MonKey.Spike.Keyboard;
 
 // QuickSymbols: simboli e accentate in due sottopagine, stesso layout delle lettere (tasto Symbol delle lettere).
 // Emoji: emoticon a colori in due sottopagine (tasto 😀 della pagina funzioni).
-internal enum KeyboardPage { Letters, QuickSymbols, Functions, Emoji, Touchpad }
+// Phrases: frasi pronte da far dire alla voce (pressione prolungata su ␣).
+internal enum KeyboardPage { Letters, QuickSymbols, Functions, Emoji, Touchpad, Phrases }
 
 internal enum Modifier { Caps, Ctrl, Alt, AltGr }
 
@@ -22,8 +23,14 @@ internal sealed class KeyboardState
 
     public KeyboardPage Page { get; private set; } = KeyboardPage.Letters;
 
-    /// <summary>Sottopagina di simboli o emoticon (0 = 1/2, 1 = 2/2). Ogni cambio di pagina riparte da 0.</summary>
+    /// <summary>Sottopagina di simboli, emoticon o frasi (0 = 1/2, 1 = 2/2...). Ogni cambio di pagina riparte da 0.</summary>
     public int SubPage { get; private set; }
+
+    /// <summary>Gruppo di frasi scelto nella pagina frasi; resta scelto quando si torna alla pagina.</summary>
+    public int PhraseGroup { get; private set; }
+
+    /// <summary>Quale blocco di gruppi mostra la colonna 1, se i gruppi sono più di quanti ne stanno.</summary>
+    public int PhraseGroupPage { get; private set; }
 
     /// <summary>Vero dopo il tocco su Fn: la pagina funzioni mostra F1-F12.</summary>
     public bool FnArmed { get; private set; }
@@ -63,6 +70,21 @@ internal sealed class KeyboardState
     public void NextSubPage(int count)
     {
         SubPage = (SubPage + 1) % count;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Sceglie un gruppo di frasi e riparte dalla sua prima sottopagina.</summary>
+    public void SelectPhraseGroup(int group)
+    {
+        PhraseGroup = group;
+        SubPage = 0;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Passa al blocco successivo di gruppi nella colonna 1.</summary>
+    public void NextPhraseGroupPage(int count)
+    {
+        PhraseGroupPage = (PhraseGroupPage + 1) % count;
         Changed?.Invoke();
     }
 

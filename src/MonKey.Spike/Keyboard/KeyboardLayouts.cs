@@ -15,9 +15,11 @@ internal enum KeyIcon { None, MouseLeft, MouseRight, Lens }
 /// Row = <see cref="KeyboardLayouts.SuggestionRow"/> indica la barra dei suggerimenti sopra i tasti;
 /// <see cref="DimLength"/> = quanti caratteri iniziali dell'etichetta disegnare in grigio (la parte già scritta).
 /// Con <see cref="Icon"/> il tasto mostra un disegno; l'etichetta resta come descrizione.
+/// <see cref="Glyph"/> è un'icona del carattere dei comandi (<see cref="Icons"/>), dopo l'etichetta se c'è.
 /// </summary>
 internal sealed record KeyDef(int Row, int Column, int Span, string Label, double FontSize, Action Press,
-    KeyStyle Style = KeyStyle.Normal, Action? LongPress = null, int DimLength = 0, KeyIcon Icon = KeyIcon.None);
+    KeyStyle Style = KeyStyle.Normal, Action? LongPress = null, int DimLength = 0, KeyIcon Icon = KeyIcon.None,
+    string? Glyph = null);
 
 /// <summary>
 /// Le pagine della tastiera, descritte come elenco di tasti. Griglia di 8 colonne x 4 file;
@@ -31,6 +33,8 @@ internal static class KeyboardLayouts
     private const double SymbolSize = 64;
     private const double EmojiSize = 56;
     private const double ClickLabelSize = 32;
+    private const double PhraseSize = 36;
+    private const double IconSize = 52;   // icone dei comandi (✎, ■)
     private const string Backspace = "⌫";
     private const string Enter = "↵";
     private const string Space = "␣";
@@ -62,6 +66,15 @@ internal static class KeyboardLayouts
 
     private static IEnumerable<KeyDef> Suggestions(KeyboardController c)
     {
+        if (c.State.Page == KeyboardPage.Phrases)
+        {
+            // Nella pagina frasi, al posto dei suggerimenti, le ultime frasi dette: un tocco le ripete.
+            int recent = 0;
+            foreach (var phrase in c.Phrases.Recent.Take(SuggestionCount))
+                yield return new KeyDef(SuggestionRow, recent++ * 2, 2, phrase, SuggestionSize, () => c.SayPhrase(phrase),
+                    KeyStyle.Suggestion);
+            yield break;
+        }
         if (c.State.Page is not (KeyboardPage.Letters or KeyboardPage.QuickSymbols)) yield break;
         int slot = 0;
         foreach (var s in c.Suggestions(SuggestionCount))
@@ -78,12 +91,17 @@ internal static class KeyboardLayouts
         KeyboardPage.Functions => Functions(c),
         KeyboardPage.Emoji => Emoji(c),
         KeyboardPage.Touchpad => TouchpadColumn(c),
+        KeyboardPage.Phrases => Phrases(c),
         _ => Letters(c),
     };
 
     /// <summary>Il tasto ⇄, uguale in tutte le pagine tranne la larghezza.</summary>
     private static KeyDef SwitchKey(KeyboardController c, int row, int column, int span) =>
         new(row, column, span, Switch, LetterSize, c.Toggle, KeyStyle.Toggle, c.ShowTouchpad);
+
+    /// <summary>␣: tocco = spazio, pressione prolungata = pagina delle frasi pronte.</summary>
+    private static KeyDef SpaceKey(KeyboardController c, int row, int column, int span) =>
+        new(row, column, span, Space, LetterSize, () => c.Key(Vk.Space), LongPress: c.OpenPhrases);
 
     // --- Pagina 1: lettere ----------------------------------------------------
     private static IEnumerable<KeyDef> Letters(KeyboardController c)
@@ -106,7 +124,7 @@ internal static class KeyboardLayouts
     private static IEnumerable<KeyDef> BottomRow(KeyboardController c, string pageLabel, Action openPage)
     {
         yield return new KeyDef(3, 2, 1, pageLabel, FunctionSize, openPage);
-        yield return new KeyDef(3, 3, 2, Space, LetterSize, () => c.Key(Vk.Space));
+        yield return SpaceKey(c, 3, 3, 2);
         yield return new KeyDef(3, 5, 1, Backspace, LetterSize, () => c.Key(Vk.Back));
         yield return new KeyDef(3, 6, 1, Enter, LetterSize, () => c.Key(Vk.Enter));
         yield return SwitchKey(c, 3, 7, 1);
@@ -181,7 +199,7 @@ internal static class KeyboardLayouts
         var count = EmojiPages.Length;
         yield return new KeyDef(0, 7, 1, $"{page + 1}/{count}", FunctionSize, () => c.NextSubPage(count));
         yield return new KeyDef(1, 7, 1, Backspace, LetterSize, () => c.Key(Vk.Back));
-        yield return new KeyDef(2, 7, 1, Space, LetterSize, () => c.Key(Vk.Space));
+        yield return SpaceKey(c, 2, 7, 1);
         yield return SwitchKey(c, 3, 7, 1);
     }
 
@@ -192,6 +210,65 @@ internal static class KeyboardLayouts
         yield return new KeyDef(0, 7, 1, "Right click", ClickLabelSize, () => c.MouseClick(right: true), Icon: KeyIcon.MouseRight);
         yield return new KeyDef(1, 7, 1, "Left click", ClickLabelSize, () => c.MouseClick(right: false), Icon: KeyIcon.MouseLeft);
         yield return SwitchKey(c, 3, 7, 1);
+    }
+
+    // --- Frasi pronte (pressione prolungata su ␣) -------------------------------------
+    //   gruppo 1 | frase      | frase      | ✎
+    //   gruppo 2 | frase      | frase      | ■ (ferma la voce)
+    //   gruppo 3 | frase      | frase      | ABC + altoparlante (tastiera in modalità voce)
+    //   gruppo 4 | frase      | frase      | ABC (tastiera normale, al posto di ⇄)
+    // Le frasi sono larghe tre colonne. Oltre 8 frasi l'ultimo posto diventa 1/2; oltre 4 gruppi
+    // la colonna 1 ne mostra 3 e la quarta casella cambia blocco. Un tocco su una frase la fa dire.
+    private const int PhraseGroupRows = 4;
+    private const int PhraseSlots = 8;
+    private const int PhraseSpan = 3;
+
+    private static IEnumerable<KeyDef> Phrases(KeyboardController c)
+    {
+        var groups = c.Phrases.Groups;
+        var s = c.State;
+        int selected = Math.Min(s.PhraseGroup, groups.Count - 1);
+
+        // Colonna 1: i gruppi.
+        int perGroupPage = groups.Count <= PhraseGroupRows ? PhraseGroupRows : PhraseGroupRows - 1;
+        int groupPages = Math.Max(1, (groups.Count + perGroupPage - 1) / perGroupPage);
+        int groupPage = s.PhraseGroupPage % groupPages;
+        for (int row = 0; row < perGroupPage; row++)
+        {
+            int g = groupPage * perGroupPage + row;
+            if (g >= groups.Count) break;
+            yield return new KeyDef(row, 0, 1, groups[g].Name, PhraseSize, () => c.SelectPhraseGroup(g),
+                g == selected ? KeyStyle.ModifierOnce : KeyStyle.Normal);
+        }
+        if (groupPages > 1)
+            yield return new KeyDef(PhraseGroupRows - 1, 0, 1, $"{groupPage + 1}/{groupPages}", FunctionSize,
+                () => c.NextPhraseGroupPage(groupPages));
+
+        // Colonne 2-7: le frasi del gruppo scelto, due per fila.
+        if (selected >= 0)
+        {
+            var phrases = groups[selected].Phrases;
+            int perPage = phrases.Count <= PhraseSlots ? PhraseSlots : PhraseSlots - 1;
+            int pages = Math.Max(1, (phrases.Count + perPage - 1) / perPage);
+            int page = s.SubPage % pages;
+            for (int slot = 0; slot < perPage; slot++)
+            {
+                int i = page * perPage + slot;
+                if (i >= phrases.Count) break;
+                var phrase = phrases[i];
+                yield return new KeyDef(slot / 2, 1 + slot % 2 * PhraseSpan, PhraseSpan, phrase, PhraseSize,
+                    () => c.SayPhrase(phrase));
+            }
+            if (pages > 1)
+                yield return new KeyDef(3, 1 + PhraseSpan, PhraseSpan, $"{page + 1}/{pages}", FunctionSize,
+                    () => c.NextSubPage(pages));
+        }
+
+        // Colonna 8: modifica, ferma la voce, tastiera in modalità voce, tastiera normale.
+        yield return new KeyDef(0, 7, 1, "", IconSize, c.EditPhrases, Glyph: Icons.Edit);
+        yield return new KeyDef(1, 7, 1, "", IconSize, c.StopSpeech, Glyph: Icons.Stop);
+        yield return new KeyDef(2, 7, 1, "ABC", FunctionSize, c.ShowVoiceKeyboard, KeyStyle.ModifierLocked, Glyph: Icons.Volume);
+        yield return new KeyDef(3, 7, 1, "ABC", FunctionSize, c.ShowLetters, KeyStyle.Toggle);
     }
 
     // --- Pagina 2: funzioni (32 tasti singoli) --------------------------------

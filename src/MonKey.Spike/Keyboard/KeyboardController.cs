@@ -1,6 +1,8 @@
 using System.Globalization;
 using MonKey.Spike.Input;
+using MonKey.Spike.Phrases;
 using MonKey.Spike.Prediction;
+using MonKey.Spike.Speech;
 
 namespace MonKey.Spike.Keyboard;
 
@@ -21,18 +23,25 @@ internal sealed class KeyboardController
     private readonly WindowsInputInjector injector;
     private readonly VirtualCursor cursor;
     private readonly IWordPredictor predictor;
+    private readonly ISpeech speech;
 
-    public KeyboardController(WindowsInputInjector injector, VirtualCursor cursor, KeyboardState state, IWordPredictor predictor)
+    public KeyboardController(WindowsInputInjector injector, VirtualCursor cursor, KeyboardState state, IWordPredictor predictor,
+        PhraseBook phrases, ISpeech speech)
     {
         this.injector = injector;
         this.cursor = cursor;
         this.predictor = predictor;
+        this.speech = speech;
+        Phrases = phrases;
         State = state;
         Typing = new TypingBuffer(predictor);
     }
 
     /// <summary>Ciò che MonKey ha scritto dall'ultimo azzeramento: la base dei suggerimenti.</summary>
     public TypingBuffer Typing { get; }
+
+    /// <summary>Le frasi pronte e le ultime frasi dette.</summary>
+    public PhraseBook Phrases { get; }
 
     // --- Suggerimenti -----------------------------------------------------------
 
@@ -220,7 +229,31 @@ internal sealed class KeyboardController
         ShowLetters();
     }
 
-    /// <summary>Tasto 1/2 - 2/2 delle pagine di simboli ed emoticon.</summary>
+    // --- Frasi pronte ------------------------------------------------------------
+
+    /// <summary>Pressione prolungata su ␣: la pagina delle frasi al posto della tastiera.</summary>
+    public void OpenPhrases() => State.ShowPage(KeyboardPage.Phrases);
+
+    /// <summary>La voce dice la frase (interrompendo quella in corso); la pagina resta aperta.</summary>
+    public void SayPhrase(string phrase)
+    {
+        speech.Speak(phrase);
+        Phrases.AddRecent(phrase);
+    }
+
+    public void StopSpeech() => speech.Stop();
+
+    public void SelectPhraseGroup(int group) => State.SelectPhraseGroup(group);
+
+    public void NextPhraseGroupPage(int count) => State.NextPhraseGroupPage(count);
+
+    /// <summary>✎: modifica delle frasi in una finestra sull'altro schermo (passo successivo).</summary>
+    public void EditPhrases() { }
+
+    /// <summary>ABC con l'altoparlante: tastiera in modalità voce (passo successivo).</summary>
+    public void ShowVoiceKeyboard() { }
+
+    /// <summary>Tasto 1/2 - 2/2 delle pagine di simboli ed emoticon.
     public void NextSubPage(int count) => State.NextSubPage(count);
 
     public void ToggleFn() => State.SetFnArmed(!State.FnArmed);

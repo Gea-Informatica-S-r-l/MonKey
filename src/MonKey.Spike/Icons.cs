@@ -23,4 +23,6 @@ internal static class Icons
     public const string Contact = "\uE77B";     // persona
     public const string Speed = "\uEC4A";       // tachimetro
     public const string Play = "\uE768";        // ▶
+    public const string Edit = "\uE70F";        // matita
+    public const string Stop = "\uE71A";        // ■
 }

@@ -73,10 +73,11 @@ Differenze di Avalonia 12 già incontrate:
 |---|---|
 | `Program.cs` | Avvio Avalonia, `App`, argomento opzionale con l'indice dello schermo |
 | `KeyboardWindow.cs` | Finestra principale: a tutto schermo sul monitor touch, mai attiva; ⚙ (opzioni) e ✕ (chiudi, rosso), metà colonna ciascuno, messi dalla vista nella barra in alto; apre opzioni e conferma della chiusura come pannelli sopra la tastiera; crea predizione, touchpad e tastiera; azzera i suggerimenti a ogni clic e cambio di finestra attiva |
-| `Keyboard/KeyboardState.cs` | Stato: pagina visibile, sottopagina 1/2-2/2 (simboli, emoticon), modificatori (`Off`/`Once`/`Locked`), Fn, modalità lente; evento `Changed` |
+| `Keyboard/KeyboardState.cs` | Stato: pagina visibile, sottopagina 1/2-2/2 (simboli, emoticon, frasi), gruppo di frasi scelto, modificatori (`Off`/`Once`/`Locked`), Fn, modalità lente; evento `Changed` |
 | `Keyboard/KeyboardController.cs` | Cosa fa ogni tasto: applica i modificatori, invia, aggiorna lo stato e il buffer di scrittura; suggerimenti (con le maiuscole giuste) e loro accettazione; clic del mouse sulla punta del cursore virtuale |
 | `Keyboard/KeyboardLayouts.cs` | Le pagine come elenchi dichiarativi di `KeyDef` (riga, colonna, larghezza, etichetta, azione, stile). **Per spostare un tasto si cambia qui** |
 | `Keyboard/KeyboardView.cs` | Barra in alto (colonne 1–6 suggerimenti, 7 lente, 8 ⚙ e ✕), mai ingrandita, alta quanto dice `Settings` (i caratteri della barra seguono l'altezza), sopra una finestra ritagliata con la griglia 8 × 4; ridisegna la pagina a ogni cambio di stato (dopo il click, via `Dispatcher.Post`); nella pagina touchpad mette il touchpad sulle colonne 1–7. Segue il dito: evidenziazione, scivolamento, digitazione al rilascio, pressione prolungata con riempimento. Lente: ingrandimento attorno al dito fermo, scorrimento ai bordi, ✕ per annullare (costanti `Lens*` in cima al file) |
+| `Phrases/PhraseBook.cs` | Frasi pronte a gruppi in `%LOCALAPPDATA%\MonKey\phrases.json` (JSON leggibile, accentate così come sono); al primo avvio 4 gruppi di partenza in italiano; un file rovinato non si sovrascrive; ultime 3 frasi dette, solo in memoria; evento `Changed` |
 | `Prediction/IWordPredictor.cs` | Interfaccia della predizione, per poterla sostituire (es. un piccolo modello ONNX) |
 | `Prediction/NGramPredictor.cs` | Predizione a n-grammi senza dipendenze: dizionario di frequenza più parole dell'utente in un vocabolario ordinato per il completamento, bigrammi e trigrammi per la parola successiva (di partenza da Tatoeba e dell'utente), apprendimento personale salvato in `%LOCALAPPDATA%\MonKey\prediction.txt`. Ordine a tre livelli: ciò che l'utente ha scritto dopo le parole precedenti (anche una volta), poi ciò che le segue in Tatoeba, poi la frequenza generica |
 | `Prediction/NGramDictionary.cs` | Legge le coppie e terne di partenza `Dictionaries/<lingua>.ngrams.tsv` (`it`: 175.000 coppie e 216.000 terne dalle frasi di Tatoeba, CC BY 2.0 FR). Caricamento ~1,3 s e ~86 MB in Debug |
@@ -179,6 +180,22 @@ La griglia è di **8 colonne × 4 file** a tutto schermo. Il tasto **⇄** sta s
 - il tasto `1/2` / `2/2` sta dove nelle lettere c'è Symbol e cambia sottopagina; si riparte sempre da 1/2;
 - dopo un simbolo la tastiera torna da sola alle lettere; ␣, ⌫ e ↵ invece restano sulla pagina; alle lettere si torna anche con ⇄.
 
+**Frasi pronte** (pressione prolungata su ␣, 500 ms, con riempimento come ⇄; staccando prima vale come spazio): al posto della tastiera, per far parlare la voce.
+
+```
+gruppo 1 | frase (3 colonne) | frase (3 colonne) | ✎
+gruppo 2 | frase             | frase             | ■
+gruppo 3 | frase             | frase             | ABC + altoparlante
+gruppo 4 | frase             | frase             | ABC
+```
+
+- un tocco su una frase la fa dire (interrompendo quella in corso) e la pagina resta aperta;
+- la barra in alto mostra le ultime 3 frasi dette: un tocco le ripete;
+- oltre 8 frasi in un gruppo l'ultimo posto diventa 1/2; oltre 4 gruppi la colonna 1 ne mostra 3 e la quarta casella cambia blocco;
+- ■ ferma la voce; ABC torna alle lettere (al posto di ⇄);
+- ABC con l'altoparlante (tastiera in modalità voce) e ✎ (finestra di modifica sull'altro schermo) per ora non fanno niente;
+- su ␣ la lente non parte (come su ⇄, per via della pressione prolungata).
+
 **Touchpad** (pressione prolungata su ⇄): occupa le colonne 1–7. Ultima colonna, dall'alto: clic destro, clic sinistro, un posto **libero apposta** che separa i clic da ⇄, poi ⇄. I due tasti di clic mostrano un mouse disegnato in vettoriale (`KeyIcon`), con il pulsante da premere in arancione come il cursore virtuale. I clic partono sulla punta del cursore virtuale.
 
 **Pagina 2, funzioni** (32 tasti singoli, come le altre pagine):
@@ -234,7 +251,7 @@ Ctrl | ←     | ↓   | →      | * | 0 | # | ⇄
   - riservatezza: le parole scritte con MonKey (anche in un campo password) finiscono nel file di apprendimento.
 - **Pagina opzioni e voce** (mockup concordato il 26/12/2026, a piccoli passi). Fatto: ⚙ e grande ✕ nella barra (niente parole sui comandi, per poter tradurre l'app), pannello con i tab e ✓, schede voce e tastiera, voce Piper in .NET. Da provare al tocco: scheda voce (scelta, volume, velocità, ▶) e qualità della voce dalle casse; spessore delle icone. Resta:
   - voce di Windows come ripiego (terza scelta della scheda voce, oggi vuota): SAPI con `System.Speech` o WinRT;
-  - frasi: la pagina le mostra per categorie, si modificano in una finestra normale sullo schermo delle applicazioni; poi le due modalità (frasi pronte, testo libero nella barra con Invio che fa parlare);
+  - frasi pronte (mockup v3 concordato): fatta la pagina frasi; restano la **modalità voce** (ABC + altoparlante: striscia del testo sopra la barra con 💬 a destra, lettere e suggerimenti alla striscia e non all'app, ↵ fa parlare, ␣ e ↵ arancioni, il testo detto va fra le ultime frasi) e la **finestra di modifica** di gruppi e frasi sullo schermo delle applicazioni (✎). La scheda frasi delle opzioni non serve più;
   - info: apre la pagina About (con i credits di Piper, espeak-ng, ONNX Runtime e delle voci);
   - normalizzazione del testo prima di espeak-ng (oggi "dott." chiude la frase e "1°" diventa "uno gradi");
   - dati di espeak-ng ridotti alla sola lingua usata (oggi 18 MB, tutte le lingue);

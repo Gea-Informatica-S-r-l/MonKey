@@ -72,6 +72,7 @@ internal sealed class KeyboardView : Grid
     // Emoticon a colori: il carattere di Windows con i glifi colorati (su macOS sarà "Apple Color Emoji").
     private static readonly FontFamily EmojiFont = new("Segoe UI Emoji");
     private const double EmojiLineHeight = 1.4;   // altezza della riga rispetto alla dimensione del carattere
+    private static readonly FontFamily IconFont = Icons.Font;
 
     private readonly KeyboardController controller;
     private readonly Settings settings;   // altezza della barra dei suggerimenti
@@ -142,6 +143,7 @@ internal sealed class KeyboardView : Grid
 
         controller.State.Changed += QueueRender;
         controller.Typing.Changed += QueueRender;   // i suggerimenti cambiano a ogni lettera
+        controller.Phrases.Changed += QueueRender;  // frasi modificate, ultime frasi dette nella barra
         Render();
     }
 
@@ -250,6 +252,13 @@ internal sealed class KeyboardView : Grid
                 new Run(def.Label[..def.DimLength]) { Foreground = DimText },
                 new Run(def.Label[def.DimLength..]),
             };
+        }
+        else if (def.Glyph != null)
+        {
+            // Icona del carattere dei comandi, dopo l'etichetta se c'è ("ABC" + altoparlante).
+            label.Inlines = new InlineCollection();
+            if (def.Label.Length > 0) label.Inlines.Add(new Run(def.Label + " "));
+            label.Inlines.Add(new Run(def.Glyph) { FontFamily = IconFont, FontWeight = FontWeight.Normal });
         }
         else label.Text = def.Label;
         var content = new Panel { IsHitTestVisible = false };
