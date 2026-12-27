@@ -8,7 +8,7 @@
     <RootNamespace>MonKey.Spike</RootNamespace>
     <AssemblyName>MonKey</AssemblyName>          <!-- eseguibile MonKey.exe; progetto e namespace restano MonKey.Spike -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>   <!-- P/Invoke di espeak-ng -->
-    <Version>0.1.2</Version>                      <!-- la legge anche installer\Build-Setup.ps1 -->
+    <Version>0.1.3</Version>                      <!-- la legge anche installer\Build-Setup.ps1 -->
     <Product>MonKey</Product>
     <Company>Gea Informatica S.r.l.</Company>
     <Copyright>© Gea Informatica S.r.l.</Copyright>
