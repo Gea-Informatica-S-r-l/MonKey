@@ -48,7 +48,7 @@ configurazione**.
 ### Aggiornamenti
 
 Se il controllo degli aggiornamenti è attivo, MonKey cerca una versione nuova all'avvio e una volta al giorno.
-Quando c'è, compare un punto arancione su ⚙: apri le opzioni, scheda **Sistema**, e tocca **Aggiorna**.
+Quando c'è, compare su ⚙ un cerchio arancione con due frecce: apri le opzioni, scheda **Sistema**, e tocca **Aggiorna**.
 MonKey scarica il setup, ne controlla l'impronta, chiede il permesso di amministratore e si riapre aggiornato.
 Il controllo si spegne dalla stessa scheda.
 
