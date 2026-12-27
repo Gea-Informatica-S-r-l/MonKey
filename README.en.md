@@ -13,6 +13,8 @@ The user interface is in Italian for now; word prediction and the voices are Ita
 
 **Status:** prototype for Windows (`src/MonKey.Spike`); macOS later.
 
+<img width="1914" height="1080" alt="image" src="https://github.com/user-attachments/assets/efa2b5f0-63a5-4002-bbf7-7b6b2c11912d" />
+
 ## Installing on Windows
 
 You need 64-bit Windows 10 or 11. Nothing else needs to be installed: the setup contains everything, voice included.
