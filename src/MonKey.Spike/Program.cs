@@ -29,7 +29,9 @@ internal sealed class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var settings = Settings.Load(Settings.DefaultPath);
+            // Lingua dell'interfaccia finché l'utente non ne sceglie una: quella del setup, o di Windows.
+            var language = new Native.WindowsInstallation().Language ?? Localization.Strings.SystemLanguage();
+            var settings = Settings.Load(Settings.DefaultPath, language);
             int? screen = desktop.Args is { Length: > 0 } a && int.TryParse(a[0], out var n) ? n : null;
             if (screen == null && !settings.FirstRunDone)
             {

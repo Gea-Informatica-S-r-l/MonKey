@@ -2,7 +2,9 @@
 e scrive Dictionaries/<lingua>.ngrams.tsv: contesto (1 o 2 parole) <TAB> parola successiva <TAB> occorrenze.
 
 Fonte: https://downloads.tatoeba.org/exports/per_language/ita/ita_sentences.tsv.bz2 (CC BY 2.0 FR).
-Uso:   python -I tools/Build-TatoebaNGrams.py <ita_sentences.tsv.bz2> <it.corrections.tsv> <it.blocked.txt> <it.ngrams.tsv>
+Uso:   python -I tools/Build-TatoebaNGrams.py <ita_sentences.tsv.bz2> <it.corrections.tsv> <it.blocked.txt> <it.ngrams.tsv> [minimo]
+       minimo = occorrenze minime di coppie e terne (predefinito 3; per l'inglese 5, che ha molte più frasi).
+       Per l'inglese: eng_sentences.tsv.bz2 e un file di correzioni con la sola intestazione "wrong<TAB>right".
 
 I filtri dei nomi di repertorio e delle serie generate sono pensati per l'italiano:
 per un'altra lingua vanno rivisti guardando i risultati.
@@ -13,6 +15,7 @@ import sys
 from collections import Counter
 
 source, corrections_path, blocked_path, out = sys.argv[1:5]
+minimum = int(sys.argv[5]) if len(sys.argv) > 5 else 3
 
 corrections = {}
 for line in open(corrections_path, encoding="utf-8"):
@@ -40,7 +43,9 @@ def blocked(w):
 
 word_re = re.compile(r"[^\W\d_]+")   # solo lettere, come char.IsLetter
 # Nomi di repertorio di Tatoeba (Tom e Mary sono in una frase su sette): non devono diventare suggerimenti.
-STOCK_NAMES = {"tom", "mary", "john", "boston", "alice", "maria"}
+# Nelle frasi inglesi ci sono anche le coppie Sami e Layla, Ziri e Rima, Yanni e Skura, Mennad e Baya.
+STOCK_NAMES = {"tom", "mary", "john", "boston", "alice", "maria",
+               "sami", "layla", "ziri", "rima", "yanni", "skura", "mennad", "baya", "fadil", "dania"}
 # Serie generate in massa ("Andiamo a costruire scuole in Bulgaria", 40.000 frasi con tutte le combinazioni).
 GENERATED = re.compile(r"\ba costruire \w+ in \w+", re.IGNORECASE)
 sentences = 0
@@ -63,7 +68,7 @@ with bz2.open(source, "rt", encoding="utf-8") as f:
                     if i >= 2 and not blocked(words[i - 2]) and words[i - 2] not in STOCK_NAMES:
                         trigrams[(words[i - 2], a, w)] += 1
 
-MIN_BIGRAM, MIN_TRIGRAM = 3, 3   # sotto queste soglie sono soprattutto casi isolati
+MIN_BIGRAM = MIN_TRIGRAM = minimum   # sotto queste soglie sono soprattutto casi isolati
 kept2 = [(k, n) for k, n in bigrams.most_common() if n >= MIN_BIGRAM]
 kept3 = [(k, n) for k, n in trigrams.most_common() if n >= MIN_TRIGRAM]
 with open(out, "w", encoding="utf-8", newline="\n") as f:

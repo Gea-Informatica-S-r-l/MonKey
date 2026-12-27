@@ -58,9 +58,10 @@ internal static partial class TextNormalizer
 
     public static string Normalize(string language, string text)
     {
-        if (!language.StartsWith("it", StringComparison.OrdinalIgnoreCase)) return text;
+        // Emoticon e faccine in ogni lingua; il resto (abbreviazioni, date, euro, unità, ...) solo in italiano.
         text = RemoveEmoji(text);
         text = AsciiSmiley().Replace(text, " ");
+        if (!language.StartsWith("it", StringComparison.OrdinalIgnoreCase)) return MultipleSpaces().Replace(text, " ").Trim();
         text = AbbreviationPattern.Replace(text, ExpandAbbreviation);
         text = NumberSign().Replace(text, "numero ");
         text = Date().Replace(text, ExpandDate);

@@ -7,7 +7,8 @@ namespace MonKey.Spike.Native;
 
 /// <summary>
 /// L'installazione fatta da installer\MonKey.iss: la cartella la dice la chiave di disinstallazione di Inno
-/// (stesso AppId del setup), la scelta del controllo degli aggiornamenti HKLM\Software\MonKey\CheckUpdates.
+/// (stesso AppId del setup), la scelta del controllo degli aggiornamenti HKLM\Software\MonKey\CheckUpdates,
+/// la lingua dell'interfaccia HKLM\Software\MonKey\Language.
 /// </summary>
 internal sealed class WindowsInstallation : IInstallation
 {
@@ -24,12 +25,17 @@ internal sealed class WindowsInstallation : IInstallation
         using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         var location = hklm.OpenSubKey(UninstallKey)?.GetValue("InstallLocation") as string;
         IsInstalled = location != null && SameFolder(location, AppContext.BaseDirectory);
-        CheckUpdatesByDefault = hklm.OpenSubKey(SettingsKey)?.GetValue("CheckUpdates") is not int value || value != 0;
+        using var settings = hklm.OpenSubKey(SettingsKey);
+        CheckUpdatesByDefault = settings?.GetValue("CheckUpdates") is not int value || value != 0;
+        // La lingua conta solo per MonKey installato: una cartella di sviluppo segue Windows.
+        if (IsInstalled) Language = settings?.GetValue("Language") as string;
     }
 
     public bool IsInstalled { get; }
 
     public bool CheckUpdatesByDefault { get; }
+
+    public string? Language { get; }
 
     public string SetupFileName(Version version) => $"MonKey-Setup-{version.ToString(3)}.exe";
 

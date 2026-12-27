@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using MonKey.Spike.Localization;
 
 namespace MonKey.Spike;
 
@@ -41,28 +42,9 @@ internal sealed class AboutView : Grid
     private static readonly IBrush DoneBrush = new SolidColorBrush(Color.FromRgb(0xD9, 0x82, 0x2B));
     private static readonly IBrush PressedBorder = new SolidColorBrush(Color.FromRgb(0x1F, 0x4E, 0x8C));
 
-    // Crediti: gruppo, poi righe "nome · licenza". Da tenere allineati con Licenses/README.md.
-    private static readonly (string Heading, string[] Lines)[] Credits =
-    [
-        ("Componenti",
-        [
-            ".NET · MIT",
-            "Avalonia · MIT",
-            "ONNX Runtime · MIT",
-            "Piper · GPL-3.0",
-            "espeak-ng · GPL-3.0",
-        ]),
-        ("Dati",
-        [
-            "FrequencyWords di Hermit Dave, dai sottotitoli di OpenSubtitles 2018 · CC BY-SA 4.0",
-            "Frasi di Tatoeba, © gli autori · CC BY 2.0 FR",
-        ]),
-        ("Voci",
-        [
-            "Serena, dataset committa/serena-synthetic-it-27h · CC BY 4.0",
-            "Riccardo, M-AILABS Speech Dataset · licenza M-AILABS (tipo BSD)",
-        ]),
-    ];
+
+    // Testi e crediti (da tenere allineati con Licenses/README.md): Localization/Strings.cs.
+    private static Strings S => Strings.Current;
 
     public AboutView(Action close)
     {
@@ -109,21 +91,21 @@ internal sealed class AboutView : Grid
         var monkey = Picture("Logo.png", 220);
         monkey.Margin = new Thickness(0, 16);
         panel.Children.Add(monkey);
-        panel.Children.Add(Line($"Versione {Version} · prototipo", Text));
-        panel.Children.Add(Line("Tastiera a schermo con tasti grandi, per chi ha difficoltà motorie", MutedText));
+        panel.Children.Add(Line(string.Format(S.AboutVersion, Version), Text));
+        panel.Children.Add(Line(S.AboutDescription, MutedText));
         panel.Children.Add(Spacer());
-        panel.Children.Add(Line("Software libero, licenza GNU GPL-3.0", Text));
+        panel.Children.Add(Line(S.AboutLicense, Text));
         panel.Children.Add(Line(SourceUrl, LinkText));
         panel.Children.Add(Line("© Gea Informatica S.r.l.", Text));
         panel.Children.Add(Spacer());
-        panel.Children.Add(Line("Testi completi delle licenze nella cartella Licenses accanto al programma", MutedText));
+        panel.Children.Add(Line(S.AboutLicenseFiles, MutedText));
         return panel;
     }
 
     private static Control RightColumn()
     {
         var panel = new StackPanel { Spacing = 6 };
-        foreach (var (heading, lines) in Credits)
+        foreach (var (heading, lines) in S.Credits)
         {
             panel.Children.Add(new TextBlock
             {

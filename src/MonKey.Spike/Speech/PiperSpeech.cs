@@ -9,11 +9,13 @@ namespace MonKey.Spike.Speech;
 /// </summary>
 internal sealed class PiperSpeech : ISpeech
 {
-    // Voci conosciute: identificativo (salvato nelle opzioni), nome mostrato, file in Voices/ senza estensione.
-    private static readonly (string Id, string Name, string File)[] Catalog =
+    // Voci conosciute: identificativo (salvato nelle opzioni), nome mostrato, file in Voices/ senza estensione, lingua.
+    private static readonly (string Id, string Name, string File, string Language)[] Catalog =
     [
-        ("serena", "Serena", "it_IT-serena-high"),
-        ("riccardo", "Riccardo", "it_IT-riccardo-x_low"),
+        ("serena", "Serena", "it_IT-serena-high", "it"),
+        ("riccardo", "Riccardo", "it_IT-riccardo-x_low", "it"),
+        ("cori", "Cori", "en_GB-cori-high", "en"),
+        ("joe", "Joe", "en_US-joe-medium", "en"),
     ];
 
     private readonly string voicesDir;
@@ -35,7 +37,7 @@ internal sealed class PiperSpeech : ISpeech
         this.espeakDataDir = espeakDataDir;
         this.output = output;
         Voices = Catalog
-            .Select(v => new VoiceInfo(v.Id, v.Name, File.Exists(ModelPath(v.File)) && File.Exists(ModelPath(v.File) + ".json")))
+            .Select(v => new VoiceInfo(v.Id, v.Name, File.Exists(ModelPath(v.File)) && File.Exists(ModelPath(v.File) + ".json"), v.Language))
             .ToList();
     }
 

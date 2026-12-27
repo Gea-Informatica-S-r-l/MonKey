@@ -24,10 +24,12 @@ internal sealed class KeyboardController
     private readonly VirtualCursor cursor;
     private readonly IWordPredictor predictor;
     private readonly ISpeech speech;
+    private readonly Settings settings;
 
     public KeyboardController(WindowsInputInjector injector, VirtualCursor cursor, KeyboardState state, IWordPredictor predictor,
-        PhraseBook phrases, ISpeech speech)
+        PhraseBook phrases, ISpeech speech, Settings settings)
     {
+        this.settings = settings;
         this.injector = injector;
         this.cursor = cursor;
         this.predictor = predictor;
@@ -43,6 +45,38 @@ internal sealed class KeyboardController
     /// <summary>Le frasi pronte e le ultime frasi dette.</summary>
     public PhraseBook Phrases { get; }
 
+    // --- Lingua di scrittura ---------------------------------------------------
+
+    /// <summary>
+    /// Lingue di scrittura: quelle che hanno un dizionario accanto all'eseguibile (Dictionaries/&lt;lingua&gt;.tsv),
+    /// la predefinita per prima e poi le altre in ordine alfabetico.
+    /// </summary>
+    public static IReadOnlyList<string> Languages { get; } = FindLanguages();
+
+    /// <summary>Lingua di scrittura attuale, come la mostra il tasto della barra (es. "it").</summary>
+    public string Language => settings.TypingLanguage;
+
+    /// <summary>Tasto lingua della barra: passa alla lingua successiva, e dopo l'ultima alla prima.</summary>
+    public void NextLanguage()
+    {
+        if (Languages.Count == 0) return;
+        int i = Languages.ToList().IndexOf(settings.TypingLanguage);
+        settings.TypingLanguage = Languages[(i + 1) % Languages.Count];
+    }
+
+    private static IReadOnlyList<string> FindLanguages()
+    {
+        var folder = Path.Combine(AppContext.BaseDirectory, "Dictionaries");
+        if (!Directory.Exists(folder)) return [Settings.DefaultTypingLanguage];
+        var found = Directory.GetFiles(folder, "*.tsv")
+            .Select(Path.GetFileNameWithoutExtension)
+            .Where(n => n != null && !n.Contains('.'))   // non <lingua>.ngrams, <lingua>.corrections
+            .Select(n => n!.ToLowerInvariant())
+            .OrderBy(n => n == Settings.DefaultTypingLanguage ? "" : n, StringComparer.Ordinal)
+            .ToList();
+        return found.Count > 0 ? found : [Settings.DefaultTypingLanguage];
+    }
+
     // --- Suggerimenti -----------------------------------------------------------
 
     /// <summary>Fino a <paramref name="count"/> suggerimenti per la parola in corso o per la successiva.</summary>
@@ -57,13 +91,15 @@ internal sealed class KeyboardController
 
     /// <summary>
     /// Di solito il suggerimento continua ciò che è scritto. Se lo corregge ("perche" -> "perché"),
-    /// resta la parte in comune e la differenza si cancella all'accettazione.
+    /// resta la parte in comune e la differenza si cancella all'accettazione. Una maiuscola obbligatoria
+    /// (l'inglese "I") conta come differenza: "i" scritto minuscolo si cancella e si riscrive.
     /// </summary>
     private static Suggestion ToSuggestion(string word, string typed)
     {
         int common = 0;
         while (common < typed.Length && common < word.Length
-               && char.ToLower(typed[common], Italian) == char.ToLower(word[common], Italian))
+               && char.ToLower(typed[common], Italian) == char.ToLower(word[common], Italian)
+               && !(char.IsUpper(word[common]) && char.IsLower(typed[common])))
             common++;
         return new Suggestion(typed[..common] + word[common..], common, typed.Length - common);
     }
@@ -106,6 +142,8 @@ internal sealed class KeyboardController
     /// <summary>Le maiuscole del suggerimento seguono quelle digitate (o Caps, a inizio parola).</summary>
     private string MatchCase(string word, string typed)
     {
+        // In inglese il pronome "I" è sempre maiuscolo (anche in "I'm": l'apostrofo divide la parola).
+        if (word == "i" && Language == "en") return "I";
         bool allCaps = typed.Length >= 2 ? typed.All(char.IsUpper) : State.Get(Modifier.Caps) == ModifierState.Locked;
         bool firstCap = typed.Length >= 1 ? char.IsUpper(typed[0]) : IsCaps;
         if (allCaps) return word.ToUpper(Italian);
@@ -346,9 +384,6 @@ internal sealed class KeyboardController
     public void NextSubPage(int count) => State.NextSubPage(count);
 
     public void ToggleFn() => State.SetFnArmed(!State.FnArmed);
-
-    /// <summary>Tasto della lente nella barra in alto: spenta, 1,5x, 2x, 2,5x, di nuovo spenta.</summary>
-    public void NextLensLevel() => State.NextLensLevel();
 
     /// <summary>Codice tasto successivo nella serie (A..Z, 0..9, F1..F12).</summary>
     private static Vk Offset(Vk first, int n) => (Vk)((ushort)first + n);

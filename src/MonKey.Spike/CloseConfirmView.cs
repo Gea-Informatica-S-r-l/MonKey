@@ -48,7 +48,7 @@ internal sealed class CloseConfirmView : Grid
 
         var question = new TextBlock
         {
-            Text = "Chiudere MonKey?",
+            Text = Localization.Strings.Current.CloseQuestion,
             FontSize = QuestionSize,
             FontWeight = FontWeight.Medium,
             Foreground = Brushes.White,
@@ -58,8 +58,8 @@ internal sealed class CloseConfirmView : Grid
         SetColumnSpan(question, 2);
         panel.Children.Add(question);
 
-        panel.Children.Add(BigButton("Chiudi", CloseBrush, close, 0, new Thickness(Gap, Gap, Gap / 2, Gap)));
-        panel.Children.Add(BigButton("Annulla", CancelBrush, cancel, 1, new Thickness(Gap / 2, Gap, Gap, Gap)));
+        panel.Children.Add(BigButton(Localization.Strings.Current.Close, CloseBrush, close, 0, new Thickness(Gap, Gap, Gap / 2, Gap)));
+        panel.Children.Add(BigButton(Localization.Strings.Current.Cancel, CancelBrush, cancel, 1, new Thickness(Gap / 2, Gap, Gap, Gap)));
 
         // Nessun tocco deve passare alla tastiera sotto il pannello.
         PointerPressed += (_, e) => e.Handled = true;

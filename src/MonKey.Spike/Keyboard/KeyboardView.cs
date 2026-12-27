@@ -12,7 +12,7 @@ namespace MonKey.Spike.Keyboard;
 
 /// <summary>
 /// Disegna la pagina corrente su una griglia 8 x 4 e la ridisegna a ogni cambio di stato.
-/// Sopra i tasti c'è una barra bassa: suggerimenti sulle colonne 1-6, tasto della lente sulla 7,
+/// Sopra i tasti c'è una barra bassa: suggerimenti sulle colonne 1-6, tasto della lingua sulla 7,
 /// ⚙ e ✕ sulla 8. Nella pagina touchpad mette il touchpad sulle colonne 1-7.
 /// </summary>
 /// <remarks>
@@ -27,10 +27,10 @@ namespace MonKey.Spike.Keyboard;
 /// I tasti con pressione prolungata si riempiono dal basso mentre il dito ci resta sopra.
 /// </para>
 /// <para>
-/// <b>Lente</b> (se la modalità è accesa): quando il dito resta fermo per un attimo, la griglia dei tasti
+/// <b>Lente</b> (se accesa nella scheda tastiera delle opzioni): quando il dito resta fermo per un attimo, la griglia dei tasti
 /// si ingrandisce attorno al dito, così il tasto sotto il dito resta fermo e per passare al vicino serve
 /// un movimento più ampio. Vicino ai bordi la griglia scorre. La barra in alto non si ingrandisce:
-/// al posto del tasto della lente e della diagnostica mostra un ✕ che annulla.
+/// al posto del tasto della lingua, di ⚙ e di ✕ mostra un ✕ che annulla.
 /// </para>
 /// </remarks>
 internal sealed class KeyboardView : Grid
@@ -39,7 +39,7 @@ internal sealed class KeyboardView : Grid
     private static readonly TimeSpan LongPressTime = TimeSpan.FromMilliseconds(500);
 
     // Lente: dopo quanto il dito fermo la fa partire, quanto può tremare restando "fermo",
-    // in quanto tempo ingrandisce (quanto, lo sceglie il tasto: KeyboardState.LensLevels),
+    // in quanto tempo ingrandisce (quanto, lo sceglie la scheda tastiera delle opzioni: Settings.LensZooms),
     // fascia sui bordi che fa scorrere e velocità massima.
     private static readonly TimeSpan LensDelay = TimeSpan.FromMilliseconds(300);
     private const double LensStillTolerance = 12;                          // pixel
@@ -66,7 +66,7 @@ internal sealed class KeyboardView : Grid
     private static readonly IBrush VoiceStripBrush = Rgb(0x0F, 0x11, 0x15);
     private const double VoiceStripTextSize = 40;   // testo della striscia, con la barra all'altezza predefinita
 
-    // Disegni sui tasti (mouse del touchpad, lente): pulsante premuto arancione come il cursore virtuale,
+    // Disegni sui tasti (mouse del touchpad): pulsante premuto arancione come il cursore virtuale,
     // margine fra il disegno e il bordo del tasto.
     private static readonly IBrush MouseButtonBrush = Rgb(0xFF, 0x8C, 0x00);
     private const double IconMargin = 22;
@@ -77,7 +77,7 @@ internal sealed class KeyboardView : Grid
     private static readonly FontFamily IconFont = Icons.Font;
 
     private readonly KeyboardController controller;
-    private readonly Settings settings;   // altezza della barra dei suggerimenti
+    private readonly Settings settings;   // altezza della barra dei suggerimenti, lente
     private readonly Control touchpad;
     private readonly Control barButtons;
     private readonly Grid bar = Columns8();                            // barra in alto, mai ingrandita
@@ -155,7 +155,7 @@ internal sealed class KeyboardView : Grid
     /// <summary>Il ✕ che con la lente attiva prende il posto delle colonne 7-8 della barra.</summary>
     private KeyVisual CreateCancelKey()
     {
-        var key = CreateKey(new KeyDef(KeyboardLayouts.SuggestionRow, KeyboardLayouts.LensColumn, 2, "✕", 56,
+        var key = CreateKey(new KeyDef(KeyboardLayouts.SuggestionRow, KeyboardLayouts.LanguageColumn, 2, "✕", 56,
             () => { }, KeyStyle.Cancel));
         key.Body.IsVisible = false;
         return key;
@@ -335,49 +335,33 @@ internal sealed class KeyboardView : Grid
     /// <summary>
     /// Disegni vettoriali in un riquadro, ridimensionati sul tasto. Mouse (60 x 90): contorno, divisione
     /// dei due pulsanti e, in arancione come il cursore virtuale, il pulsante che il tasto preme.
-    /// Lente (90 x 90): cerchio e manico.
     /// </summary>
     private static Control CreateIcon(KeyIcon icon, IBrush foreground)
     {
         var drawing = new Panel();
-        if (icon == KeyIcon.Lens)
+        drawing.Width = 60;
+        drawing.Height = 90;
+        var button = icon == KeyIcon.MouseRight
+            ? "M32,7 A23,23 0 0 1 53,30 V35 H32 Z"
+            : "M28,7 A23,23 0 0 0 7,30 V35 H28 Z";
+        drawing.Children.Add(new Avalonia.Controls.Shapes.Path
         {
-            drawing.Width = drawing.Height = 90;
-            drawing.Children.Add(new Avalonia.Controls.Shapes.Path
-            {
-                Data = Geometry.Parse("M14,38 A24,24 0 1 1 62,38 A24,24 0 1 1 14,38 Z M55,55 L82,82"),
-                Stroke = foreground,
-                StrokeThickness = 8,
-                StrokeLineCap = PenLineCap.Round,
-            });
-        }
-        else
+            Data = Geometry.Parse(button),
+            Fill = MouseButtonBrush,
+        });
+        drawing.Children.Add(new Avalonia.Controls.Shapes.Path
         {
-            drawing.Width = 60;
-            drawing.Height = 90;
-            var button = icon == KeyIcon.MouseRight
-                ? "M32,7 A23,23 0 0 1 53,30 V35 H32 Z"
-                : "M28,7 A23,23 0 0 0 7,30 V35 H28 Z";
-            drawing.Children.Add(new Avalonia.Controls.Shapes.Path
-            {
-                Data = Geometry.Parse(button),
-                Fill = MouseButtonBrush,
-            });
-            drawing.Children.Add(new Avalonia.Controls.Shapes.Path
-            {
-                // Corpo arrotondato, poi la linea fra i pulsanti e quella sotto di essi.
-                Data = Geometry.Parse("M4,30 A26,26 0 0 1 56,30 V60 A26,26 0 0 1 4,60 Z M30,4 V37 M4,37 H56"),
-                Stroke = foreground,
-                StrokeThickness = 4,
-                StrokeJoin = PenLineJoin.Round,
-            });
-        }
+            // Corpo arrotondato, poi la linea fra i pulsanti e quella sotto di essi.
+            Data = Geometry.Parse("M4,30 A26,26 0 0 1 56,30 V60 A26,26 0 0 1 4,60 Z M30,4 V37 M4,37 H56"),
+            Stroke = foreground,
+            StrokeThickness = 4,
+            StrokeJoin = PenLineJoin.Round,
+        });
         return new Viewbox
         {
             Child = drawing,
             Stretch = Stretch.Uniform,
-            // Nella barra bassa il margine pieno schiaccerebbe il disegno.
-            Margin = new Thickness(icon == KeyIcon.Lens ? 4 : IconMargin),
+            Margin = new Thickness(IconMargin),
         };
     }
 
@@ -426,7 +410,7 @@ internal sealed class KeyboardView : Grid
         e.Handled = true;
         activePointer = null;      // prima di liberare il dito: la perdita della cattura non deve chiudere il gesto
         e.Pointer.Capture(null);
-        if (controller.State.LensMode && controller.State.Page != KeyboardPage.Touchpad && !longPressFired)
+        if (settings.LensOn && controller.State.Page != KeyboardPage.Touchpad && !longPressFired)
         {
             // Antirimbalzo: il tasto parte solo se il dito resta staccato per ReleaseDebounce.
             // Intanto tutto resta com'è (evidenziazione, lente); la pressione prolungata si ferma.
@@ -502,7 +486,7 @@ internal sealed class KeyboardView : Grid
 
         // Ingrandimento progressivo, poi scorrimento se il dito è nella fascia di un bordo.
         double grow = Math.Min(1, lensGrow.Elapsed / LensAnimation);
-        lensZoom = 1 + (controller.State.LensZoom - 1) * (1 - (1 - grow) * (1 - grow));
+        lensZoom = 1 + (settings.LensZoom - 1) * (1 - (1 - grow) * (1 - grow));
         lensPan += EdgePush() * LensPanSpeed * dt;
         ApplyLens();
         // La griglia si è mossa sotto il dito fermo: il tasto sotto il dito può essere cambiato.
@@ -510,7 +494,7 @@ internal sealed class KeyboardView : Grid
     }
 
     private bool ShouldStartLens() =>
-        controller.State.LensMode
+        settings.LensOn
         && controller.State.Page != KeyboardPage.Touchpad
         && still.Elapsed >= LensDelay
         && new Rect(viewport.Bounds.Size).Contains(fingerInViewport)
@@ -523,7 +507,7 @@ internal sealed class KeyboardView : Grid
         lensPan = default;
         lensZoom = 1;
         lensGrow.Restart();
-        foreach (var k in keys.Where(k => k.InBar && k.Def.Column >= KeyboardLayouts.LensColumn)) k.Body.IsVisible = false;
+        foreach (var k in keys.Where(k => k.InBar && k.Def.Column >= KeyboardLayouts.LanguageColumn)) k.Body.IsVisible = false;
         barButtons.IsVisible = false;
         cancelKey.Body.IsVisible = true;
     }

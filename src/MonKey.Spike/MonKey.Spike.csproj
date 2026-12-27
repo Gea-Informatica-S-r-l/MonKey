@@ -47,11 +47,13 @@
   <ItemGroup>
     <None Include="..\..\third_party\voices\*.onnx;..\..\third_party\voices\*.onnx.json" LinkBase="Voices" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\third_party\espeak-ng\win-x64\espeak-ng.dll" Link="espeak-ng.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\third_party\espeak-ng\win-x64\espeak-ng.dll')" />
-    <!-- Dei dati di espeak-ng (19 MB, tutte le lingue) servono solo i fonemi e la lingua delle voci: per l'italiano 0,9 MB.
-         Per un'altra lingua si aggiungono il suo <lingua>_dict e il file in lang\. -->
-    <None Include="$(EspeakData)phondata;$(EspeakData)phonindex;$(EspeakData)phontab;$(EspeakData)intonations;$(EspeakData)it_dict"
+    <!-- Dei dati di espeak-ng (19 MB, tutte le lingue) servono solo i fonemi e le lingue delle voci: italiano 0,9 MB,
+         inglese 0,2 MB in più ("en" per Cori, "en-us" per Joe). Per un'altra lingua si aggiungono il suo <lingua>_dict e i file in lang\. -->
+    <None Include="$(EspeakData)phondata;$(EspeakData)phonindex;$(EspeakData)phontab;$(EspeakData)intonations;$(EspeakData)it_dict;$(EspeakData)en_dict"
           LinkBase="espeak-ng-data" CopyToOutputDirectory="PreserveNewest" Condition="Exists('$(EspeakData)phondata')" />
     <None Include="$(EspeakData)lang\roa\it" Link="espeak-ng-data\lang\roa\it" CopyToOutputDirectory="PreserveNewest" Condition="Exists('$(EspeakData)lang\roa\it')" />
+    <None Include="$(EspeakData)lang\gmw\en" Link="espeak-ng-data\lang\gmw\en" CopyToOutputDirectory="PreserveNewest" Condition="Exists('$(EspeakData)lang\gmw\en')" />
+    <None Include="$(EspeakData)lang\gmw\en-US" Link="espeak-ng-data\lang\gmw\en-US" CopyToOutputDirectory="PreserveNewest" Condition="Exists('$(EspeakData)lang\gmw\en-US')" />
   </ItemGroup>
 
 </Project>

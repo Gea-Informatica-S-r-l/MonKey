@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using MonKey.Spike.Localization;
 
 namespace MonKey.Spike.FirstRun;
 
@@ -16,8 +17,6 @@ namespace MonKey.Spike.FirstRun;
 internal sealed class ReadyView : Grid
 {
     // Spiegazioni, non comandi: con le altre lingue verranno dal file della lingua.
-    private const string ReadyTitle = "MonKey è pronto";
-    private const string ChangeHint = "  per cambiare queste scelte";
 
     private const double KeyGap = 6;
     private const double TitleSize = 72;
@@ -45,7 +44,7 @@ internal sealed class ReadyView : Grid
 
         var title = new TextBlock
         {
-            Text = ReadyTitle,
+            Text = Strings.Current.ReadyTitle,
             FontSize = TitleSize,
             FontWeight = FontWeight.Medium,
             Foreground = LightText,
@@ -62,7 +61,7 @@ internal sealed class ReadyView : Grid
             VerticalAlignment = VerticalAlignment.Center,
         };
         hint.Inlines!.Add(new Run(Icons.Settings) { FontFamily = Icons.Font });
-        hint.Inlines.Add(new Run(ChangeHint));
+        hint.Inlines.Add(new Run(Strings.Current.ChangeHint));
         Place(hint, 3, 0, 8, 1);
 
         done = new Border

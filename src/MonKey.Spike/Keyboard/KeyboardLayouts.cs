@@ -7,7 +7,7 @@ namespace MonKey.Spike.Keyboard;
 internal enum KeyStyle { Normal, Keypad, Toggle, ModifierOnce, ModifierLocked, Suggestion, Emoji, Cancel }
 
 /// <summary>Disegno al posto dell'etichetta: lo traccia la vista.</summary>
-internal enum KeyIcon { None, MouseLeft, MouseRight, Lens }
+internal enum KeyIcon { None, MouseLeft, MouseRight }
 
 /// <summary>
 /// Un tasto sulla griglia 8 x 4: posizione, larghezza in colonne, etichetta e azione.
@@ -48,22 +48,19 @@ internal static class KeyboardLayouts
     private const int SuggestionCount = 3;   // larghi due colonne ciascuno, sulle colonne 1-6
     private const double SuggestionSize = 34;
 
-    /// <summary>Colonna della barra in alto con il tasto della lente (la 7; la 8 è ⚙ e ✕).</summary>
-    public const int LensColumn = 6;
-    private static readonly System.Globalization.CultureInfo Italian = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+    /// <summary>Colonna della barra in alto con il tasto della lingua (la 7; la 8 è ⚙ e ✕).</summary>
+    public const int LanguageColumn = 6;
+    private const double LanguageSize = 30;
 
     /// <summary>
     /// I tasti della barra in alto: i suggerimenti, solo nelle pagine di scrittura (lettere e simboli),
-    /// e il tasto della lente, in tutte. Senza suggerimenti la barra resta vuota, così i tasti non cambiano altezza.
+    /// e il tasto della lingua, in tutte. Senza suggerimenti la barra resta vuota, così i tasti non cambiano altezza.
     /// </summary>
     public static IEnumerable<KeyDef> Bar(KeyboardController c)
     {
-        // Spenta: il disegno della lente. Accesa: arancione, con l'ingrandimento scelto ("2×").
-        var state = c.State;
-        yield return state.LensMode
-            ? new KeyDef(SuggestionRow, LensColumn, 1, state.LensZoom.ToString("0.#", Italian) + "×", SuggestionSize,
-                c.NextLensLevel, KeyStyle.ModifierLocked)
-            : new KeyDef(SuggestionRow, LensColumn, 1, "Zoom", FunctionSize, c.NextLensLevel, Icon: KeyIcon.Lens);
+        // La lingua di scrittura ("IT", "EN"): un tocco passa alla successiva.
+        yield return new KeyDef(SuggestionRow, LanguageColumn, 1, c.Language.ToUpperInvariant(), LanguageSize,
+            c.NextLanguage, Glyph: Icons.Globe);
         foreach (var s in Suggestions(c)) yield return s;
         // Modalità voce: a destra della striscia del testo, 💬 riporta alle frasi.
         if (ShowsVoiceStrip(c.State))
@@ -147,10 +144,11 @@ internal static class KeyboardLayouts
     }
 
     // --- Simboli: due sottopagine da 26 nei posti di a-z ----------------------------
-    // Una fila per tipo. Nella 1/2 le accentate, per chi scrive in italiano.
+    // Una fila per tipo, per lingua di scrittura. In italiano le accentate stanno nella 1/2; in inglese al loro posto
+    // ci sono i simboli comuni, e le accentate dei prestiti e dei nomi (café, naïve, Müller) vanno nella 2/2.
     // Il tasto 1/2 - 2/2 sta dove nelle lettere c'è Symbol; alle lettere si torna con ⇄.
     // Dopo un simbolo la tastiera torna da sola alle lettere (␣, ⌫ e ↵ invece restano qui).
-    private static readonly string[][] QuickSymbolPages =
+    private static readonly string[][] ItalianSymbolPages =
     {
         new[]
         {
@@ -168,18 +166,40 @@ internal static class KeyboardLayouts
         },
     };
 
+    private static readonly string[][] EnglishSymbolPages =
+    {
+        new[]
+        {
+            ".", ",", "?", "!", ":", ";", "'", "\"",
+            "(", ")", "[", "]", "-", "_", "/", "\\",
+            "&", "#", "*", "+", "=", "%", "$", "£",
+            "@", "€",
+        },
+        new[]
+        {
+            "é", "è", "à", "ç", "ö", "ü", "ñ", "°",
+            "{", "}", "<", ">", "|", "~", "^", "`",
+            "«", "»", "§", "…", "–", "×", "÷", "±",
+            "²", "³",
+        },
+    };
+
+    /// <summary>Le sottopagine dei simboli della lingua di scrittura; per le lingue senza una propria, quelle inglesi.</summary>
+    private static string[][] SymbolPagesFor(string language) => language == "it" ? ItalianSymbolPages : EnglishSymbolPages;
+
     private static IEnumerable<KeyDef> QuickSymbols(KeyboardController c)
     {
         var caps = c.State.IsActive(Modifier.Caps);
         var page = c.State.SubPage;
-        var symbols = QuickSymbolPages[page];
+        var pages = SymbolPagesFor(c.Language);
+        var symbols = pages[page];
         for (int i = 0; i < symbols.Length; i++)
         {
             var symbol = symbols[i];
             var label = caps ? symbol.ToUpperInvariant() : symbol;   // con Caps le accentate diventano È, À, ...
             yield return new KeyDef(i / 8, i % 8, 1, label, LetterSize, () => c.QuickSymbol(symbol));
         }
-        var count = QuickSymbolPages.Length;
+        var count = pages.Length;
         foreach (var key in BottomRow(c, $"{page + 1}/{count}", () => c.NextSubPage(count))) yield return key;
     }
 

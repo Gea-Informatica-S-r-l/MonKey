@@ -72,6 +72,9 @@ internal sealed class TypingBuffer
         Changed?.Invoke();
     }
 
+    /// <summary>Il testo è lo stesso ma i suggerimenti vanno ricalcolati (cambio della lingua di scrittura).</summary>
+    public void Refresh() => Changed?.Invoke();
+
     /// <summary>Il cursore di testo potrebbe essersi spostato: si riparte da zero.</summary>
     public void Reset()
     {

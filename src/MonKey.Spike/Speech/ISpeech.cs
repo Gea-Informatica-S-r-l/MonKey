@@ -3,8 +3,9 @@ namespace MonKey.Spike.Speech;
 /// <summary>
 /// Una voce che MonKey sa usare; <see cref="Available"/> è falso se mancano i suoi file.
 /// <see cref="System"/>: voce del sistema operativo (la pagina opzioni le mette tutte in una casella).
+/// <see cref="Language"/>: lingua in cui parla (codice come le lingue di scrittura, es. "it", "en").
 /// </summary>
-internal sealed record VoiceInfo(string Id, string Name, bool Available, bool System = false);
+internal sealed record VoiceInfo(string Id, string Name, bool Available, string Language, bool System = false);
 
 /// <summary>
 /// La voce di MonKey (per chi non riesce a parlare): legge un testo dalle casse del PC.

@@ -11,7 +11,7 @@ internal sealed class PhraseGroup
 
 /// <summary>
 /// Le frasi pronte dell'utente, in <c>%LOCALAPPDATA%\MonKey\phrases.json</c>. Al primo avvio (file mancante)
-/// ci sono alcune frasi di partenza in italiano; un file rovinato non si sovrascrive, si lavora con quelle di
+/// ci sono alcune frasi di partenza nella lingua dell'interfaccia; un file rovinato non si sovrascrive, si lavora con quelle di
 /// partenza solo in memoria, così una modifica a mano sbagliata non fa perdere le frasi.
 /// Tiene anche le ultime frasi dette (solo in memoria), per ripeterle dalla barra.
 /// </summary>
@@ -51,12 +51,13 @@ internal sealed class PhraseBook
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MonKey", "phrases.json");
 
     /// <param name="file">File da leggere e su cui salvare; <c>null</c> = solo in memoria.</param>
-    public static PhraseBook Load(string? file)
+    /// <param name="language">Lingua delle frasi di partenza (quella dell'interfaccia).</param>
+    public static PhraseBook Load(string? file, string language)
     {
-        if (file == null) return new PhraseBook(null, StarterGroups(), readOnly: false);
+        if (file == null) return new PhraseBook(null, StarterGroups(language), readOnly: false);
         if (!File.Exists(file))
         {
-            var book = new PhraseBook(file, StarterGroups(), readOnly: false);
+            var book = new PhraseBook(file, StarterGroups(language), readOnly: false);
             book.Save();
             return book;
         }
@@ -76,7 +77,7 @@ internal sealed class PhraseBook
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
             System.Diagnostics.Debug.WriteLine($"MonKey: frasi non lette ({e.Message}), uso quelle di partenza");
-            return new PhraseBook(file, StarterGroups(), readOnly: true);
+            return new PhraseBook(file, StarterGroups(language), readOnly: true);
         }
     }
 
@@ -90,6 +91,19 @@ internal sealed class PhraseBook
         if (recent.Count > RecentCount) recent.RemoveAt(recent.Count - 1);
         Changed?.Invoke();
     }
+
+    /// <summary>
+    /// La lingua dell'interfaccia è cambiata: se le frasi sono ancora quelle di partenza della lingua di prima, così
+    /// come erano, diventano quelle della lingua nuova. Le frasi scritte o cambiate dall'utente non si toccano.
+    /// </summary>
+    public void ChangeLanguage(string from, string to)
+    {
+        if (readOnly || from == to || !SameGroups(Groups, StarterGroups(from))) return;
+        Replace(StarterGroups(to));
+    }
+
+    private static bool SameGroups(IReadOnlyList<PhraseGroup> a, IReadOnlyList<PhraseGroup> b) =>
+        a.Count == b.Count && a.Zip(b).All(p => p.First.Name == p.Second.Name && p.First.Phrases.SequenceEqual(p.Second.Phrases));
 
     /// <summary>Sostituisce tutti i gruppi (lo usa la finestra di modifica) e salva.</summary>
     public void Replace(IEnumerable<PhraseGroup> groups)
@@ -113,8 +127,22 @@ internal sealed class PhraseBook
         catch (UnauthorizedAccessException) { }
     }
 
-    /// <summary>Frasi di partenza: contenuto, non comandi (con altre lingue verranno dal file della lingua).</summary>
-    private static List<PhraseGroup> StarterGroups() =>
+    /// <summary>Frasi di partenza in una lingua (contenuto, non comandi); una lingua senza frasi ha quelle inglesi.</summary>
+    private static List<PhraseGroup> StarterGroups(string language) => language switch
+    {
+        "it" => ItalianStarterGroups(),
+        _ => EnglishStarterGroups(),
+    };
+
+    private static List<PhraseGroup> EnglishStarterGroups() =>
+    [
+        new() { Name = "Greetings", Phrases = ["Hi, how are you?", "Good morning, everyone", "Good evening", "Thank you very much", "See you later!", "Nice to meet you"] },
+        new() { Name = "Needs", Phrases = ["I'm thirsty", "I'm hungry", "I need to go to the bathroom", "I'm cold", "I'm hot", "I'd like to rest", "It hurts", "Can you help me, please?"] },
+        new() { Name = "Answers", Phrases = ["Yes", "No", "I don't know", "OK", "Sorry, can you repeat that?", "Wait a moment, please"] },
+        new() { Name = "About me", Phrases = ["I use this keyboard to speak", "It takes a little patience, thank you", "Can you call someone?"] },
+    ];
+
+    private static List<PhraseGroup> ItalianStarterGroups() =>
     [
         new() { Name = "Saluti", Phrases = ["Ciao, come stai?", "Buongiorno a tutti", "Buonasera", "Grazie mille", "A dopo!", "Piacere di conoscerti"] },
         new() { Name = "Bisogni", Phrases = ["Ho sete", "Ho fame", "Devo andare in bagno", "Ho freddo", "Ho caldo", "Vorrei riposare", "Mi fa male", "Puoi aiutarmi, per favore?"] },

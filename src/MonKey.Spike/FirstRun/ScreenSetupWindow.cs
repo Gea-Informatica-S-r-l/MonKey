@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using MonKey.Spike.Localization;
 
 namespace MonKey.Spike.FirstRun;
 
@@ -19,13 +20,8 @@ namespace MonKey.Spike.FirstRun;
 /// </remarks>
 internal sealed class ScreenSetupWindow : Window
 {
-    // Testi delle pagine: sono spiegazioni, non comandi; con le altre lingue verranno dal file della lingua.
-    private const string ChoiceTitle = "Dove vuoi la tastiera?";
-    private const string TouchTitle = "Tocca il cerchio sullo schermo della tastiera";
-    private const string WrongTitle = "Il tocco arriva sullo schermo {0} invece che sullo schermo {1}";
-    private const string SuccessTitle = "Il tocco funziona";
-    private const string PairLabel = "Abbina il tocco";
-    private const string SkipLabel = "Salta";
+    // Testi delle pagine (spiegazioni, non comandi): Localization/Strings.cs.
+    private static Strings S => Strings.Current;
 
     private const double TitleSize = 44;
     private const double NumberSize = 220;
@@ -81,7 +77,7 @@ internal sealed class ScreenSetupWindow : Window
     /// <summary>Passo 1: il numero di questo schermo e ✓ per mettere qui la tastiera.</summary>
     public void ShowChoice(Action chosen)
     {
-        var grid = Page(ChoiceTitle);
+        var grid = Page(S.ChoiceTitle);
         Place(grid, Body(Label(Number.ToString(), NumberSize, DimText), PlainBrush), 1, 0);
         AddKey(grid, Label(Icons.Check, CheckSize, Brushes.Black, icon: true), OrangeBrush, chosen, 1, 1);
         Content = grid;
@@ -94,9 +90,9 @@ internal sealed class ScreenSetupWindow : Window
     {
         var title = state switch
         {
-            TouchState.Wrong => string.Format(WrongTitle, wrongScreen, keyboardScreen),
-            TouchState.Success => SuccessTitle,
-            _ => TouchTitle,
+            TouchState.Wrong => string.Format(S.WrongTitle, wrongScreen, keyboardScreen),
+            TouchState.Success => S.SuccessTitle,
+            _ => S.TouchTitle,
         };
         var grid = Page(title);
         var circleColor = state == TouchState.Success ? GreenBrush : OrangeBrush;
@@ -112,8 +108,8 @@ internal sealed class ScreenSetupWindow : Window
         grid.RowDefinitions.Add(new RowDefinition(1, GridUnitType.Star));
         if (state != TouchState.Success)
         {
-            AddKey(grid, Label(PairLabel, KeyLabelSize, LightText), KeyBrush, pair, 2, 0);
-            AddKey(grid, Label(SkipLabel, KeyLabelSize, LightText), KeyBrush, skip, 2, 1);
+            AddKey(grid, Label(S.Pair, KeyLabelSize, LightText), KeyBrush, pair, 2, 0);
+            AddKey(grid, Label(S.Skip, KeyLabelSize, LightText), KeyBrush, skip, 2, 1);
         }
         Content = grid;
     }

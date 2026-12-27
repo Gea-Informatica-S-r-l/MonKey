@@ -17,8 +17,9 @@ MonKey è software libero, distribuito con la licenza **GNU GPL-3.0** (`GPL-3.0.
 
 | Dati | Fonte | Licenza |
 |---|---|---|
-| Dizionario di frequenza italiano | FrequencyWords di Hermit Dave (https://github.com/hermitdave/FrequencyWords), dai sottotitoli di OpenSubtitles 2018; modificato (vedi `Dictionaries/SOURCES.md`) | CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/ |
-| Coppie e terne di parole | Frasi italiane di Tatoeba (https://tatoeba.org), © i rispettivi autori | CC BY 2.0 FR, https://creativecommons.org/licenses/by/2.0/fr/ |
+| Dizionari di frequenza italiano e inglese | FrequencyWords di Hermit Dave (https://github.com/hermitdave/FrequencyWords), dai sottotitoli di OpenSubtitles 2018; modificato (vedi `Dictionaries/SOURCES.md`) | CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/ |
+| Coppie e terne di parole | Frasi italiane e inglesi di Tatoeba (https://tatoeba.org), © i rispettivi autori | CC BY 2.0 FR, https://creativecommons.org/licenses/by/2.0/fr/ |
+| Parole bloccate inglesi (`Dictionaries/en.blocked.txt`) | Scritte per MonKey, in parte dalla lista inglese di LDNOOBW (https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words) | CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ |
 
 ## Voci (Piper, https://huggingface.co/rhasspy/piper-voices)
 
@@ -26,3 +27,5 @@ MonKey è software libero, distribuito con la licenza **GNU GPL-3.0** (`GPL-3.0.
 |---|---|---|
 | Serena (`it_IT-serena-high`) | committa/serena-synthetic-it-27h | CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ |
 | Riccardo (`it_IT-riccardo-x_low`) | M-AILABS Speech Dataset | licenza M-AILABS (tipo BSD), https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/ |
+| Cori (`en_GB-cori-high`) | registrazioni di LibriVox (https://librivox.org), modello di Bryce Beattie | pubblico dominio |
+| Joe (`en_US-joe-medium`) | OHF-Voice/voice-datasets (https://github.com/OHF-Voice/voice-datasets), dal modello di base rdh (CC0) | CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/ |
