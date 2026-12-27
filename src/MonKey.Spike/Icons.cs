@@ -31,6 +31,7 @@ internal static class Icons
     public const string Up = "\uE74A";          // freccia su
     public const string Down = "\uE74B";        // freccia giù
     public const string Refresh = "\uE72C";     // frecce in cerchio: rifà il primo avvio
+    public const string Sync = "\uE895";        // due frecce ad anello: c'è un aggiornamento
     public const string System = "\uE770";      // computer con ingranaggio: scheda sistema delle opzioni
     public const string Download = "\uE896";    // freccia giù: aggiorna
     public const string Search = "\uE721";      // lente: cerca un aggiornamento

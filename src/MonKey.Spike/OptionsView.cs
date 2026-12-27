@@ -42,7 +42,8 @@ internal sealed class OptionsView : Grid
     private const double VoiceNameSize = 40;
     private const double SpeedSize = 40;
     private const double VersionSize = 36;
-    private const double DotSize = 18;           // punto arancione dell'aggiornamento
+    public const double BadgeSize = 40;          // segnale dell'aggiornamento sulla scheda sistema
+    public const double BarBadgeSize = 28;       // lo stesso su ⚙ nella barra
     private const double CaptionSize = 22;       // testi guida
     private const double CaptionGap = 10;        // fra testo guida e icona
     // I testi guida sopra le icone (in maiuscolo) stanno in Localization/Strings.cs, nella lingua dell'interfaccia.
@@ -153,7 +154,7 @@ internal sealed class OptionsView : Grid
         AddKey(Cap(firstRun ? S.Next : S.Done, IconText(Icons.Check, ActionIconSize, Brushes.Black), Brushes.Black), DoneBrush, close, 4, 7);
     }
 
-    /// <summary>Scheda sistema, in basso nella colonna 1, con il punto arancione se c'è un aggiornamento.</summary>
+    /// <summary>Scheda sistema, in basso nella colonna 1, con le frecce ad anello arancioni se c'è un aggiornamento.</summary>
     private void AddSystemTab()
     {
         var content = new Grid();
@@ -162,16 +163,29 @@ internal sealed class OptionsView : Grid
         AddKey(content, tab == Tab.System ? SelectedTabBrush : KeyBrush, () => { tab = Tab.System; Build(); }, 4, 0);
     }
 
-    /// <summary>Punto arancione in alto a destra di un tasto: c'è un aggiornamento.</summary>
-    public static Control Dot() => new Avalonia.Controls.Shapes.Ellipse
+    /// <summary>
+    /// Segnale dell'aggiornamento: cerchio arancione con due frecce ad anello, nell'angolo in alto a destra del tasto,
+    /// lontano dall'icona al centro.
+    /// </summary>
+    public static Control Dot(double size = BadgeSize) => new Border
     {
-        Width = DotSize,
-        Height = DotSize,
-        Fill = DoneBrush,
+        Width = size,
+        Height = size,
+        CornerRadius = new CornerRadius(size / 2),
+        Background = DoneBrush,
         HorizontalAlignment = HorizontalAlignment.Right,
         VerticalAlignment = VerticalAlignment.Top,
-        Margin = new Thickness(DotSize / 2),
+        Margin = new Thickness(size / 5),
         IsHitTestVisible = false,
+        Child = new TextBlock
+        {
+            Text = Icons.Sync,
+            FontFamily = Icons.Font,
+            FontSize = size * 0.6,
+            Foreground = Brushes.Black,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        },
     };
 
     /// <summary>

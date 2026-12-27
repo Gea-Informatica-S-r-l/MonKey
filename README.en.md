@@ -49,7 +49,7 @@ You can change these choices later from the options (⚙ at the top right); the 
 ### Updates
 
 If update checking is on, MonKey looks for a new version at start-up and once a day.
-When one is available, an orange dot appears on ⚙: open the options, **Sistema** (System) tab, and touch
+When one is available, an orange circle with two arrows appears on ⚙: open the options, **Sistema** (System) tab, and touch
 **Aggiorna** (update). MonKey downloads the setup, checks its fingerprint, asks for administrator permission and
 restarts updated. Update checking can be turned off in the same tab.
 

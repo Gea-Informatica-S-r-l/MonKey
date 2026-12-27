@@ -53,9 +53,9 @@ internal sealed class KeyboardWindow : Window
         new SystemSpeech(new SapiSynthesizer("809", "409"), new WaveOutPlayer(), "en"));
     private readonly PhraseBook phrases;   // frasi pronte
     private PixelRect appScreen;          // lo schermo delle applicazioni (non quello della tastiera)
-    // Aggiornamenti da GitHub Releases (solo per MonKey installato dal setup); punto arancione su ⚙ se ce n'è uno.
+    // Aggiornamenti da GitHub Releases (solo per MonKey installato dal setup); frecce ad anello arancioni su ⚙ se ce n'è uno.
     private readonly UpdateChecker updater = new(new WindowsInstallation());
-    private readonly Control updateDot = OptionsView.Dot();
+    private readonly Control updateDot = OptionsView.Dot(OptionsView.BarBadgeSize);
 
     /// <param name="screenIndex">Schermo della tastiera dalla riga di comando; <c>null</c> = quello delle opzioni.</param>
     /// <param name="firstRun">Mostra i passi voce e fine del primo avvio invece della splash.</param>
@@ -246,8 +246,10 @@ internal sealed class KeyboardWindow : Window
             Focusable = false,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Center,
+            // Contenuto grande quanto il tasto: l'icona resta al centro, il segnale dell'aggiornamento va nell'angolo.
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
+            Padding = new Thickness(0),
             CornerRadius = new CornerRadius(14),
             Margin = new Thickness(BarButtonGap),
             Background = background,
