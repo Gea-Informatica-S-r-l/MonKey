@@ -11,6 +11,9 @@ MonKey invia tasti, combinazioni e movimenti del puntatore all'applicazione che 
 
 **Stato:** prototipo per Windows (`src/MonKey.Spike`); macOS in seguito.
 
+<img width="1914" height="1080" alt="image" src="https://github.com/user-attachments/assets/a8bd09ae-a307-4918-a9fd-6f7e31a3b90a" />
+
+
 ## Installare su Windows
 
 Serve Windows 10 o 11 a 64 bit. Non serve installare altro: il setup contiene tutto, voce compresa.
