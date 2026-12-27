@@ -389,6 +389,15 @@ internal sealed class OptionsView : Grid
             AddKey(Label(Settings.LensZooms[level - 1].ToString("0.#", System.Globalization.CultureInfo.CurrentCulture) + "×", SpeedSize, LightText),
                 settings.LensLevel == level ? SelectedChoiceBrush : KeyBrush, () => settings.LensLevel = chosen, 2, 2 + level);
         }
+
+        // Quanto tenere premuti ␣ (frasi) e ⇄ (touchpad).
+        Place(Cap(S.Hold, IconText(Icons.Clock, ActionIconSize, DimText), DimText), 3, 1, 1);
+        for (int level = 0; level < Settings.HoldTimes.Count; level++)
+        {
+            int chosen = level;
+            AddKey(Label(Settings.HoldTimes[level].ToString("0.0", S.Culture) + " s", SpeedSize, LightText),
+                settings.HoldLevel == level ? SelectedChoiceBrush : KeyBrush, () => settings.HoldLevel = chosen, 3, 2 + level);
+        }
     }
 
     /// <summary>Barra a gradini: accesi fino al valore attuale.</summary>

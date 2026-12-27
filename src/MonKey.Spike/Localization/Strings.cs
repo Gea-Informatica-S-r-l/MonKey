@@ -35,6 +35,7 @@ internal sealed class Strings
     public required string Lower { get; init; }
     public required string Higher { get; init; }
     public required string Lens { get; init; }
+    public required string Hold { get; init; }
     // Scheda sistema.
     public required string SetupRow { get; init; }
     public required string SetupAgain { get; init; }
@@ -98,6 +99,7 @@ internal sealed class Strings
         Lower = "Più bassa",
         Higher = "Più alta",
         Lens = "Lente",
+        Hold = "Tieni premuto",
         SetupRow = "Configurazione",
         SetupAgain = "Rifai la configurazione",
         AutoCheck = "Controllo aggiornamenti",
@@ -169,6 +171,7 @@ internal sealed class Strings
         Lower = "Lower",
         Higher = "Higher",
         Lens = "Lens",
+        Hold = "Hold",
         SetupRow = "Setup",
         SetupAgain = "Set up again",
         AutoCheck = "Update check",

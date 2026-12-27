@@ -72,7 +72,9 @@ internal sealed class PhraseBook
                     Phrases = (g.Phrases ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()).ToList(),
                 })
                 .ToList();
-            return new PhraseBook(file, groups, readOnly: false);
+            var book = new PhraseBook(file, groups, readOnly: false);
+            book.UpdateOldStarters();
+            return book;
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -100,6 +102,27 @@ internal sealed class PhraseBook
     {
         if (readOnly || from == to || !SameGroups(Groups, StarterGroups(from))) return;
         Replace(StarterGroups(to));
+    }
+
+    /// <summary>
+    /// Le frasi di partenza delle versioni fino alla 0.1.4 avevano fra i bisogni anche sete, fame e bagno, tolte perché
+    /// possono pesare a chi è alimentato con PEG (chi ne ha bisogno le aggiunge). Se il file ha ancora quelle di allora,
+    /// così come erano, diventano quelle di oggi; frasi scritte o cambiate dall'utente non si toccano.
+    /// </summary>
+    private void UpdateOldStarters()
+    {
+        foreach (var language in new[] { "it", "en" })
+        {
+            var old = StarterGroups(language);
+            old[1].Phrases.InsertRange(0, language == "it"
+                ? ["Ho sete", "Ho fame", "Devo andare in bagno"]
+                : ["I'm thirsty", "I'm hungry", "I need to go to the bathroom"]);
+            if (SameGroups(Groups, old))
+            {
+                Replace(StarterGroups(language));
+                return;
+            }
+        }
     }
 
     private static bool SameGroups(IReadOnlyList<PhraseGroup> a, IReadOnlyList<PhraseGroup> b) =>
@@ -137,7 +160,7 @@ internal sealed class PhraseBook
     private static List<PhraseGroup> EnglishStarterGroups() =>
     [
         new() { Name = "Greetings", Phrases = ["Hi, how are you?", "Good morning, everyone", "Good evening", "Thank you very much", "See you later!", "Nice to meet you"] },
-        new() { Name = "Needs", Phrases = ["I'm thirsty", "I'm hungry", "I need to go to the bathroom", "I'm cold", "I'm hot", "I'd like to rest", "It hurts", "Can you help me, please?"] },
+        new() { Name = "Needs", Phrases = ["I'm cold", "I'm hot", "I'd like to rest", "It hurts", "Can you help me, please?"] },
         new() { Name = "Answers", Phrases = ["Yes", "No", "I don't know", "OK", "Sorry, can you repeat that?", "Wait a moment, please"] },
         new() { Name = "About me", Phrases = ["I use this keyboard to speak", "It takes a little patience, thank you", "Can you call someone?"] },
     ];
@@ -145,7 +168,7 @@ internal sealed class PhraseBook
     private static List<PhraseGroup> ItalianStarterGroups() =>
     [
         new() { Name = "Saluti", Phrases = ["Ciao, come stai?", "Buongiorno a tutti", "Buonasera", "Grazie mille", "A dopo!", "Piacere di conoscerti"] },
-        new() { Name = "Bisogni", Phrases = ["Ho sete", "Ho fame", "Devo andare in bagno", "Ho freddo", "Ho caldo", "Vorrei riposare", "Mi fa male", "Puoi aiutarmi, per favore?"] },
+        new() { Name = "Bisogni", Phrases = ["Ho freddo", "Ho caldo", "Vorrei riposare", "Mi fa male", "Puoi aiutarmi, per favore?"] },
         new() { Name = "Risposte", Phrases = ["Sì", "No", "Non lo so", "Va bene", "Scusa, puoi ripetere?", "Aspetta un momento, per favore"] },
         new() { Name = "Personali", Phrases = ["Uso questa tastiera per parlare", "Ci vuole un po' di pazienza, grazie", "Puoi chiamare qualcuno?"] },
     ];

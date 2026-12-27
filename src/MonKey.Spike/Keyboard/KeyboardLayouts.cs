@@ -16,10 +16,11 @@ internal enum KeyIcon { None, MouseLeft, MouseRight }
 /// <see cref="DimLength"/> = quanti caratteri iniziali dell'etichetta disegnare in grigio (la parte già scritta).
 /// Con <see cref="Icon"/> il tasto mostra un disegno; l'etichetta resta come descrizione.
 /// <see cref="Glyph"/> è un'icona del carattere dei comandi (<see cref="Icons"/>), dopo l'etichetta se c'è.
+/// <see cref="HoldGlyph"/>, piccola nell'angolo in alto a destra, dice cosa apre la pressione prolungata.
 /// </summary>
 internal sealed record KeyDef(int Row, int Column, int Span, string Label, double FontSize, Action Press,
     KeyStyle Style = KeyStyle.Normal, Action? LongPress = null, int DimLength = 0, KeyIcon Icon = KeyIcon.None,
-    string? Glyph = null);
+    string? Glyph = null, string? HoldGlyph = null);
 
 /// <summary>
 /// Le pagine della tastiera, descritte come elenco di tasti. Griglia di 8 colonne x 4 file;
@@ -102,14 +103,18 @@ internal static class KeyboardLayouts
         _ => Letters(c),
     };
 
-    /// <summary>Il tasto ⇄, uguale in tutte le pagine tranne la larghezza.</summary>
+    /// <summary>
+    /// Il tasto ⇄, uguale in tutte le pagine tranne la larghezza; il mouse nell'angolo dice che tenendolo si apre il
+    /// touchpad (non nella pagina touchpad, dove è già aperto).
+    /// </summary>
     private static KeyDef SwitchKey(KeyboardController c, int row, int column, int span) =>
-        new(row, column, span, Switch, LetterSize, c.Toggle, KeyStyle.Toggle, c.ShowTouchpad);
+        new(row, column, span, Switch, LetterSize, c.Toggle, KeyStyle.Toggle, c.ShowTouchpad,
+            HoldGlyph: c.State.Page == KeyboardPage.Touchpad ? null : Icons.Mouse);
 
-    /// <summary>␣: tocco = spazio, pressione prolungata = pagina delle frasi pronte. Arancione in modalità voce.</summary>
+    /// <summary>␣: tocco = spazio, pressione prolungata = pagina delle frasi pronte (fumetto nell'angolo). Arancione in modalità voce.</summary>
     private static KeyDef SpaceKey(KeyboardController c, int row, int column, int span) =>
         new(row, column, span, Space, LetterSize, () => c.Key(Vk.Space),
-            c.State.VoiceMode ? KeyStyle.ModifierLocked : KeyStyle.Normal, c.OpenPhrases);
+            c.State.VoiceMode ? KeyStyle.ModifierLocked : KeyStyle.Normal, c.OpenPhrases, HoldGlyph: Icons.Message);
 
     /// <summary>↵; in modalità voce è arancione con l'altoparlante e fa dire il testo della striscia.</summary>
     private static KeyDef EnterKey(KeyboardController c, int row, int column) => c.State.VoiceMode

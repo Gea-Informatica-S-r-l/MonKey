@@ -31,6 +31,10 @@ internal sealed class Settings
     // Lente: ingrandimenti fra cui scegliere nella scheda tastiera (livello 0 = spenta, 1 = il primo, ...).
     public static readonly IReadOnlyList<double> LensZooms = [1.5, 2.0, 2.5];
 
+    // Pressione prolungata su ␣ (frasi) e ⇄ (touchpad): tempi fra cui scegliere nella scheda tastiera, in secondi.
+    // Il primo (0,5 s) è il predefinito; più corti si confonderebbero col tocco.
+    public static readonly IReadOnlyList<double> HoldTimes = [0.5, 0.8, 1.2, 1.6];
+
     // Lingua di scrittura (predizione e simboli), codice BCP 47 come i dizionari: Dictionaries/<lingua>.tsv.
     // Finché l'utente non la cambia col tasto della barra è quella dell'interfaccia; questa vale per i dizionari.
     public const string DefaultTypingLanguage = "it";
@@ -51,6 +55,7 @@ internal sealed class Settings
     private bool firstRunDone;
     private bool? checkUpdates;
     private int lensLevel;
+    private int holdLevel;
     private string? typingLanguage;
     private string? interfaceLanguage;
     private readonly string defaultInterfaceLanguage;
@@ -162,6 +167,16 @@ internal sealed class Settings
         set => Set(ref lensLevel, Math.Clamp(value, 0, LensZooms.Count));
     }
 
+    /// <summary>Pressione prolungata: indice in <see cref="HoldTimes"/> (0 = 0,5 s).</summary>
+    public int HoldLevel
+    {
+        get => holdLevel;
+        set => Set(ref holdLevel, Math.Clamp(value, 0, HoldTimes.Count - 1));
+    }
+
+    /// <summary>Quanto tenere premuti ␣ e ⇄ per le frasi e il touchpad.</summary>
+    public TimeSpan HoldTime => TimeSpan.FromSeconds(HoldTimes[holdLevel]);
+
     /// <summary>Modalità lente: tenendo fermo il dito, la tastiera si ingrandisce attorno a esso.</summary>
     public bool LensOn => lensLevel > 0;
 
@@ -226,6 +241,7 @@ internal sealed class Settings
                 settings.firstRunDone = data.FirstRunDone;
                 settings.checkUpdates = data.CheckUpdates;
                 settings.lensLevel = Math.Clamp(data.LensLevel, 0, LensZooms.Count);
+                settings.holdLevel = Math.Clamp(data.HoldLevel, 0, HoldTimes.Count - 1);
                 settings.typingLanguage = string.IsNullOrWhiteSpace(data.TypingLanguage) ? null : NormalizeLanguage(data.TypingLanguage);
                 settings.interfaceLanguage = Strings.IsSupported(data.InterfaceLanguage) ? data.InterfaceLanguage : null;
             }
@@ -264,7 +280,7 @@ internal sealed class Settings
             {
                 SuggestionBarHeight = suggestionBarHeight, Voices = voices, VoiceFollowsTyping = voiceFollowsTyping, Volume = volume, Speed = speed,
                 KeyboardScreen = keyboardScreen, FirstRunDone = firstRunDone, CheckUpdates = checkUpdates,
-                LensLevel = lensLevel, TypingLanguage = typingLanguage, InterfaceLanguage = interfaceLanguage,
+                LensLevel = lensLevel, HoldLevel = holdLevel, TypingLanguage = typingLanguage, InterfaceLanguage = interfaceLanguage,
             };
             File.WriteAllText(temp, JsonSerializer.Serialize(data, JsonOptions));
             File.Move(temp, file, overwrite: true);
@@ -287,6 +303,7 @@ internal sealed class Settings
         public bool FirstRunDone { get; set; }
         public bool? CheckUpdates { get; set; }
         public int LensLevel { get; set; }
+        public int HoldLevel { get; set; }
         public string? TypingLanguage { get; set; }
         public string? InterfaceLanguage { get; set; }               // null = quella del setup
     }

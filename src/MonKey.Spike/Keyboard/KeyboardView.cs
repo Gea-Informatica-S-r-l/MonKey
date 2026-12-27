@@ -36,7 +36,6 @@ namespace MonKey.Spike.Keyboard;
 internal sealed class KeyboardView : Grid
 {
     private const double KeyGap = 6;                                       // metà dello spazio fra due tasti
-    private static readonly TimeSpan LongPressTime = TimeSpan.FromMilliseconds(500);
 
     // Lente: dopo quanto il dito fermo la fa partire, quanto può tremare restando "fermo",
     // in quanto tempo ingrandisce (quanto, lo sceglie la scheda tastiera delle opzioni: Settings.LensZooms),
@@ -70,6 +69,9 @@ internal sealed class KeyboardView : Grid
     // margine fra il disegno e il bordo del tasto.
     private static readonly IBrush MouseButtonBrush = Rgb(0xFF, 0x8C, 0x00);
     private const double IconMargin = 22;
+    // Icona nell'angolo dei tasti con una pressione prolungata (␣ frasi, ⇄ touchpad): dimensione e distanza dal bordo.
+    private const double HoldGlyphSize = 30;
+    private const double HoldGlyphMargin = 8;
 
     // Emoticon a colori: il carattere di Windows con i glifi colorati (su macOS sarà "Apple Color Emoji").
     private static readonly FontFamily EmojiFont = new("Segoe UI Emoji");
@@ -315,6 +317,20 @@ internal sealed class KeyboardView : Grid
         var content = new Panel { IsHitTestVisible = false };
         content.Children.Add(fill);
         content.Children.Add(def.Icon == KeyIcon.None ? label : CreateIcon(def.Icon, foreground));
+        if (def.HoldGlyph != null)
+        {
+            content.Children.Add(new TextBlock
+            {
+                Text = def.HoldGlyph,
+                FontFamily = IconFont,
+                FontSize = HoldGlyphSize,
+                // Arancione come il cursore virtuale; nero sul tasto già arancione (␣ in modalità voce).
+                Foreground = def.Style == KeyStyle.ModifierLocked ? Brushes.Black : MouseButtonBrush,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(HoldGlyphMargin),
+            });
+        }
 
         var body = new Border
         {
@@ -577,7 +593,7 @@ internal sealed class KeyboardView : Grid
     private void UpdateHold()
     {
         if (current?.Def.LongPress is not { } longPress || !held.IsRunning) return;
-        var progress = Math.Min(1.0, held.Elapsed / LongPressTime);
+        var progress = Math.Min(1.0, held.Elapsed / settings.HoldTime);
         current.Fill.Height = current.Body.Bounds.Height * progress;
         if (progress < 1.0) return;
 
