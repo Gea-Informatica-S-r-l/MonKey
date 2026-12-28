@@ -55,6 +55,7 @@ internal sealed class KeyboardWindow : Window
     private PixelRect appScreen;          // lo schermo delle applicazioni (non quello della tastiera)
     // Aggiornamenti da GitHub Releases (solo per MonKey installato dal setup); frecce ad anello arancioni su ⚙ se ce n'è uno.
     private readonly UpdateChecker updater = new(new WindowsInstallation());
+    private readonly IPasswordFieldWatcher passwordFields = new WindowsPasswordFieldWatcher();   // lì niente apprendimento
     private readonly Control updateDot = OptionsView.Dot(OptionsView.BarBadgeSize);
 
     /// <param name="screenIndex">Schermo della tastiera dalla riga di comando; <c>null</c> = quello delle opzioni.</param>
@@ -121,12 +122,15 @@ internal sealed class KeyboardWindow : Window
         };
 
         keys.PhraseEditorRequested += OpenPhraseEditor;
+        passwordFields.Changed += on => Dispatcher.UIThread.Post(() => keys.SetPasswordField(on));
+        passwordFields.Start();
         updateDot.IsVisible = false;
         updater.Changed += () => updateDot.IsVisible = updater.HasNews;
         updater.SetupStarted += Close;   // il setup aggiorna e riapre MonKey
 
         Closed += (_, _) =>
         {
+            passwordFields.Dispose();
             phraseEditor?.Close();
             keys.SavePrediction();
             speech.Dispose();

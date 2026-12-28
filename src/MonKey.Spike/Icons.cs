@@ -44,5 +44,6 @@ internal static class Icons
     public const string Globe = "\uE909";       // mondo: controllo automatico su internet
     public const string Forward = "\uE72A";     // freccia a destra
     public const string Clock = "\uE823";       // orologio: tempo della pressione prolungata (scheda tastiera)
+    public const string Lock = "\uE72E";        // lucchetto: campo password, niente suggerimenti
     public const string Mouse = "\uE962";       // mouse: la pressione prolungata su ⇄ apre il touchpad
 }

@@ -72,6 +72,7 @@ internal sealed class KeyboardView : Grid
     // Icona nell'angolo dei tasti con una pressione prolungata (␣ frasi, ⇄ touchpad): dimensione e distanza dal bordo.
     private const double HoldGlyphSize = 30;
     private const double HoldGlyphMargin = 8;
+    private const double LockSize = 44;   // lucchetto dei campi password, all'altezza predefinita della barra
 
     // Emoticon a colori: il carattere di Windows con i glifi colorati (su macOS sarà "Apple Color Emoji").
     private static readonly FontFamily EmojiFont = new("Segoe UI Emoji");
@@ -97,6 +98,8 @@ internal sealed class KeyboardView : Grid
     private readonly DispatcherTimer releaseTimer = new() { Interval = ReleaseDebounce };
     private bool releasePending;       // dito staccato da meno di ReleaseDebounce: il tasto non è ancora partito
     private bool renderQueued;
+    private Control? passwordLock;      // lucchetto sopra i suggerimenti, visibile in un campo password
+    private bool renderAfterGesture;   // il campo è cambiato col dito giù: si ridisegna quando si stacca
 
     // Stato della lente, in coordinate della finestra sui tasti: punto fisso, scorrimento, ingrandimento.
     private bool lensOn;
@@ -150,6 +153,7 @@ internal sealed class KeyboardView : Grid
         controller.State.Changed += QueueRender;
         controller.Typing.Changed += QueueRender;   // i suggerimenti cambiano a ogni lettera
         controller.Phrases.Changed += QueueRender;  // frasi modificate, ultime frasi dette nella barra
+        controller.ProtectsPasswordChanged += OnPasswordProtection;
         controller.VoiceTextChanged += QueueRender; // la striscia della modalità voce
         Render();
     }
@@ -177,6 +181,7 @@ internal sealed class KeyboardView : Grid
     private void Render()
     {
         renderQueued = false;
+        renderAfterGesture = false;
         SetCurrent(null);
         EndLens();
         keys.Clear();
@@ -210,6 +215,48 @@ internal sealed class KeyboardView : Grid
             keys.Add(key);
             (key.InBar ? bar : keyGrid).Children.Add(key.Body);
         }
+
+        passwordLock = CreatePasswordLock();   // per ultimo: copre i suggerimenti
+        bar.Children.Add(passwordLock);
+    }
+
+    /// <summary>
+    /// Il campo password può arrivare in qualsiasi momento, anche col dito giù: il lucchetto compare subito, ma ridisegnare
+    /// farebbe perdere il tasto sotto il dito (e nella pagina touchpad il gesto in corso).
+    /// </summary>
+    private void OnPasswordProtection()
+    {
+        if (passwordLock != null) passwordLock.IsVisible = KeyboardLayouts.ShowsPasswordLock(controller);
+        if (controller.State.Page is not (KeyboardPage.Letters or KeyboardPage.QuickSymbols)) return;   // niente suggerimenti
+        if (activePointer != null || releasePending) renderAfterGesture = true;
+        else QueueRender();
+    }
+
+    /// <summary>
+    /// Il lucchetto al posto dei suggerimenti (colonne 1-6). È un segnale, non un tasto: toccarlo non fa niente,
+    /// così un tocco sbagliato non toglie la protezione.
+    /// </summary>
+    private Control CreatePasswordLock()
+    {
+        var sign = new Border
+        {
+            Child = new TextBlock
+            {
+                Text = Icons.Lock,
+                FontFamily = IconFont,
+                FontSize = LockSize * settings.SuggestionBarHeight / Settings.DefaultSuggestionBarHeight,
+                Foreground = MouseButtonBrush,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+            Background = VoiceStripBrush,
+            CornerRadius = new CornerRadius(14),
+            Margin = new Thickness(KeyGap),
+            IsVisible = KeyboardLayouts.ShowsPasswordLock(controller),
+        };
+        SetRow(sign, 1);
+        SetColumnSpan(sign, KeyboardLayouts.LanguageColumn);
+        return sign;
     }
 
     /// <summary>
@@ -457,6 +504,7 @@ internal sealed class KeyboardView : Grid
         tickTimer.Stop();
         SetCurrent(null);
         EndLens();
+        if (renderAfterGesture) QueueRender();
     }
 
     /// <summary>Annota dove sta il dito ed evidenzia il tasto sotto di esso.</summary>

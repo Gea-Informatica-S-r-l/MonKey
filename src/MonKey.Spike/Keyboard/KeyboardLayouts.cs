@@ -72,6 +72,13 @@ internal static class KeyboardLayouts
     /// <summary>La striscia del testo c'è in modalità voce, tranne nella pagina frasi.</summary>
     public static bool ShowsVoiceStrip(KeyboardState s) => s.VoiceMode && s.Page != KeyboardPage.Phrases;
 
+    /// <summary>
+    /// In un campo password il lucchetto sta al posto dei suggerimenti, in tutte le pagine tranne quella delle frasi
+    /// (che lì mostra le ultime frasi dette).
+    /// </summary>
+    public static bool ShowsPasswordLock(KeyboardController c) =>
+        c.ProtectsPassword && c.State.Page != KeyboardPage.Phrases;
+
     private static IEnumerable<KeyDef> Suggestions(KeyboardController c)
     {
         if (c.State.Page == KeyboardPage.Phrases)

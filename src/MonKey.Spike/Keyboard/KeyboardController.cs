@@ -107,6 +107,7 @@ internal sealed class KeyboardController
     /// <summary>Completa la parola con il suggerimento e aggiunge uno spazio. I modificatori non contano.</summary>
     public void AcceptSuggestion(Suggestion s)
     {
+        if (ProtectsPassword) return;   // il campo password è arrivato col dito già sul suggerimento
         for (int i = 0; i < s.Erase; i++)
         {
             OutputBack();
@@ -160,6 +161,34 @@ internal sealed class KeyboardController
         if (State.VoiceMode) return;
         autoSpace = false;
         Typing.Reset();
+    }
+
+    // --- Campi password -----------------------------------------------------------
+
+    private bool inPasswordField;
+
+    /// <summary>
+    /// Si sta scrivendo in un campo password: niente suggerimenti né apprendimento, e il lucchetto nella barra.
+    /// Non in modalità voce, dove il testo va nella striscia di MonKey.
+    /// </summary>
+    public bool ProtectsPassword => Typing.Suspended;
+
+    public event Action? ProtectsPasswordChanged;
+
+    /// <summary>Il campo col fuoco nell'applicazione è (o non è più) un campo password.</summary>
+    public void SetPasswordField(bool on)
+    {
+        inPasswordField = on;
+        UpdatePasswordProtection();
+    }
+
+    private void UpdatePasswordProtection()
+    {
+        bool protect = inPasswordField && !State.VoiceMode;
+        if (Typing.Suspended == protect) return;
+        autoSpace = false;
+        Typing.Suspended = protect;
+        ProtectsPasswordChanged?.Invoke();
     }
 
     /// <summary>Salva le parole apprese (alla chiusura).</summary>
@@ -320,6 +349,7 @@ internal sealed class KeyboardController
         autoSpace = false;
         Typing.Reset();   // i suggerimenti ripartono: il testo di prima non è quello su cui si scrive ora
         State.SetVoiceMode(voice);
+        UpdatePasswordProtection();
         State.ShowPage(KeyboardPage.Letters);
     }
 

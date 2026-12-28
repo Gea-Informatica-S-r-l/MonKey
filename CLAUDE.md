@@ -128,6 +128,8 @@ Differenze di Avalonia 12 già incontrate:
 | `CursorOverlay.cs` | Il cursore virtuale disegnato: freccia arancione trasparente al 30% (`ArrowOpacity`) in una finestrella trasparente, topmost, trasparente ai clic |
 | `Input/VirtualCursor.cs` | Posizione del cursore virtuale, sempre fuori dallo schermo della tastiera |
 | `Input/WindowsInputInjector.cs` | `SendInput`: testo Unicode, combinazioni di tasti virtuali (enum `Vk`), mouse, rotellina |
+| `Input/IPasswordFieldWatcher.cs`, `Native/WindowsPasswordFieldWatcher.cs` | Dice se il campo col fuoco è una password (UI Automation via COM, su un thread a parte: avviso di cambio del fuoco più controllo ogni 500 ms). Mai il testo del campo |
+| `tools/PasswordProbe/` (nella radice del repository, fuori dalla solution) | Programma di prova: scrive a video se il campo col fuoco è una password, per controllare un'applicazione |
 | `Speech/ISpeech.cs` | Interfaccia della voce: voci disponibili, voce scelta, velocità, volume, `Speak` (interrompe la frase in corso), `Stop` |
 | `Speech/CombinedSpeech.cs` | Più motori vocali dietro una `ISpeech`: le voci di tutti in un elenco, parla il motore della voce scelta (Piper o il sistema) |
 | `Speech/SystemSpeech.cs`, `Speech/ISystemSynthesizer.cs` | Voce del sistema operativo come ripiego: testo intero sintetizzato su un altro thread, picco al volume scelto come Piper, poi all'uscita audio (ogni motore ha la sua) |
@@ -174,6 +176,11 @@ Differenze di Avalonia 12 già incontrate:
    - Invio (dopo aver appreso l'ultima parola), frecce, Tab, Del, tasti F e ogni combinazione;
    - clic e rotellina dal touchpad;
    - cambio di finestra attiva.
+
+   **Campi password** (`KeyboardController.ProtectsPassword`): non si tiene, non si impara e non si suggerisce niente, e il buffer riparte da zero all'entrata e all'uscita. Nella barra un lucchetto arancione prende il posto dei suggerimenti, in tutte le pagine tranne quella delle frasi; è un segnale, non un tasto. Non in modalità voce (il testo va nella striscia).
+   - Con "mostra password" il campo diventa testo normale: resta protetto finché non si cambia finestra, riconosciuto dall'identificativo o da posizione e nome (Windows Forms ricrea il campo).
+   - Se l'applicazione non dichiara il campo (terminali, desktop remoto, app come amministratore) MonKey si comporta come in un campo normale.
+   - Il lucchetto può arrivare col dito giù: la barra cambia subito, i tasti si ridisegnano al rilascio, per non perdere il tasto.
 
    Predizione a n-grammi (opzione scelta fra quattro, senza LLM), dietro `IWordPredictor`. Si apprendono solo parole di sole lettere, da 2 a 30 caratteri.
 8. **Lente per chi non riesce a colpire tasti di queste dimensioni.** Con la modalità accesa (scheda tastiera delle opzioni, salvata in `settings.json`), se il dito resta fermo 300 ms la griglia dei tasti si ingrandisce **attorno al dito** (1,5×, 2× o 2,5×, scelti nelle opzioni): il tasto sotto il dito resta fermo e per passare al vicino serve un movimento più ampio, così piccoli tremori non cambiano tasto. Non l'effetto del dock di macOS, dove i tasti vicini si spostano mentre il dito si muove.
@@ -294,7 +301,8 @@ Ctrl | ←     | ↓   | →      | * | 0 | # | ⇄
   - lingua dell'interfaccia (27/12/2026): scelta nel setup e nella scheda sistema delle opzioni; cambia testi, frasi di partenza (se non toccate) e voce. Da provare: setup in inglese con Cori scaricata, cambio di lingua dalle opzioni. Il primo avvio non chiede la lingua;
   - la lista viene da sottotitoli di film: le parolacce sono escluse da `it.blocked.txt` (108 parole del dizionario). Restano proponibili apposta le parole mediche usate anche come insulto ("spastico") e gli insulti lievi;
   - CC BY-SA 4.0 del dizionario: attribuzione in `SOURCES.md`, in `Licenses/README.md` e nella pagina About, stessa licenza per il file modificato;
-  - riservatezza: le parole scritte con MonKey (anche in un campo password) finiscono nel file di apprendimento.
+  - riservatezza: le parole scritte con MonKey finiscono nel file di apprendimento, tranne nei campi password riconosciuti. Dove il campo non si riconosce (terminali, desktop remoto) servirebbe un tasto per sospendere l'apprendimento a mano: da valutare;
+  - campi password: provati al tocco dall'utente (28/12/2026).
 - **Pagina opzioni e voce** (mockup concordato il 26/12/2026, a piccoli passi). Fatto: ⚙ e grande ✕ nella barra (niente parole sui comandi, per poter tradurre l'app), pannello con i tab e ✓, schede voce e tastiera, voce Piper in .NET, pagina About (da opzioni e splash), correzione del testo prima di espeak-ng, dati di espeak-ng ridotti all'italiano (0,9 MB invece di 19), voce di Windows come ripiego (terza casella della scheda voce). Da provare al tocco: scheda voce (scelta, volume, velocità, ▶) e qualità della voce dalle casse; spessore delle icone. Resta:
   - frasi pronte (mockup v3 concordato): fatte pagina frasi, modalità voce e finestra di modifica (da provare). Con un solo schermo la finestra di modifica finisce sotto la tastiera (topmost);
   - primo uso della voce subito dopo l'avvio: ~2,4 s se la voce sta ancora caricando (poi ~0,1–0,3 s).
