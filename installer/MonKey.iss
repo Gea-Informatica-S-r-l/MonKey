@@ -12,6 +12,9 @@
 #ifndef PublishDir
   #error Manca /DPublishDir: usa installer\Build-Setup.ps1
 #endif
+#ifndef VCRedist
+  #error Manca /DVCRedist: usa installer\Build-Setup.ps1
+#endif
 
 #define AppName "MonKey"
 #define AppExe "MonKey.exe"
@@ -124,6 +127,7 @@ it.TaskDesktop=Crea un'icona sul desktop
 it.TaskAutostart=Avvia MonKey all'accesso a Windows
 it.TaskUpdates=Controlla su internet se ci sono aggiornamenti (si può cambiare dalle opzioni)
 it.RunNow=Avvia MonKey adesso
+it.InstallingVCRedist=Installazione del runtime Visual C++ di Microsoft (serve alla voce)...
 it.DownloadTitle=Scaricamento delle voci
 it.DownloadDesc=Ogni file scaricato viene controllato prima di installarlo.
 it.DownloadFailed=Non è stato possibile scaricare la voce %1 (%2).%n%nMonKey si installa lo stesso, con le altre voci e le voci di Windows.
@@ -137,6 +141,7 @@ en.TaskDesktop=Create a desktop icon
 en.TaskAutostart=Start MonKey when signing in to Windows
 en.TaskUpdates=Check the internet for updates (can be changed in the options)
 en.RunNow=Start MonKey now
+en.InstallingVCRedist=Installing the Microsoft Visual C++ runtime (needed by the voice)...
 en.DownloadTitle=Downloading voices
 en.DownloadDesc=Each downloaded file is checked before it is installed.
 en.DownloadFailed=The voice %1 could not be downloaded (%2).%n%nMonKey is installed anyway, with the other voices and the Windows voices.
@@ -168,6 +173,8 @@ Source: "{tmp}\{#CoriOnnx}"; DestDir: "{app}\Voices"; Components: cori; Flags: e
 Source: "{tmp}\{#CoriJson}"; DestDir: "{app}\Voices"; Components: cori; Flags: external ignoreversion skipifsourcedoesntexist
 Source: "{tmp}\{#JoeOnnx}"; DestDir: "{app}\Voices"; Components: joe; Flags: external ignoreversion skipifsourcedoesntexist
 Source: "{tmp}\{#JoeJson}"; DestDir: "{app}\Voices"; Components: joe; Flags: external ignoreversion skipifsourcedoesntexist
+; Runtime Visual C++ (per ONNX Runtime, cioè la voce Piper): solo se manca o è più vecchio della 14.40 (vedi VCRedistNeeded).
+Source: "{#VCRedist}"; DestDir: "{tmp}"; DestName: "vc_redist.x64.exe"; Flags: deleteafterinstall; Check: VCRedistNeeded
 
 [InstallDelete]
 ; Fino alla 0.1.0 l'eseguibile si chiamava MonKey.Spike.exe: aggiornando, i file col nome vecchio si tolgono.
@@ -196,6 +203,9 @@ Root: HKLM; Subkey: "Software\MonKey"; ValueType: dword; ValueName: "CheckUpdate
 Root: HKLM; Subkey: "Software\MonKey"; ValueType: string; ValueName: "Language"; ValueData: "{language}"
 
 [Run]
+; Prima di tutto il runtime Visual C++, in silenzio e senza riavvio (il setup è già amministratore).
+Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "{cm:InstallingVCRedist}"; \
+  Flags: waituntilterminated; Check: VCRedistNeeded
 ; Parte come l'utente che ha avviato il setup, non come amministratore.
 Filename: "{app}\{#AppExe}"; Description: "{cm:RunNow}"; Flags: postinstall nowait skipifsilent runasoriginaluser
 ; Aggiornamento avviato da MonKey (/restart=1): lo riapre, sempre come l'utente che lo stava usando.
@@ -209,6 +219,26 @@ var
 function RestartRequested: Boolean;
 begin
   Result := ExpandConstant('{param:restart|0}') = '1';
+end;
+
+// ONNX Runtime vuole il runtime Visual C++ 2015-2022 x64 almeno 14.40: con uno più vecchio può bloccarsi.
+// Risultato fissato alla prima chiamata, così [Files] e [Run] decidono allo stesso modo.
+var
+  VCRedistChecked, VCRedistMissing: Boolean;
+
+function VCRedistNeeded: Boolean;
+var
+  Key: String;
+  Installed, Major, Minor: Cardinal;
+begin
+  if not VCRedistChecked then begin
+    Key := 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64';
+    VCRedistMissing := not (RegQueryDWordValue(HKLM64, Key, 'Installed', Installed) and (Installed = 1) and
+      RegQueryDWordValue(HKLM64, Key, 'Major', Major) and RegQueryDWordValue(HKLM64, Key, 'Minor', Minor) and
+      ((Major > 14) or ((Major = 14) and (Minor >= 40))));
+    VCRedistChecked := True;
+  end;
+  Result := VCRedistMissing;
 end;
 
 // Voce già installata e intatta (aggiornamento): non serve scaricarla di nuovo.

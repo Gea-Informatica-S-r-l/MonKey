@@ -13,6 +13,8 @@ MonKey è software libero, distribuito con la licenza **GNU GPL-3.0** (`GPL-3.0.
 | Piper (https://github.com/OHF-Voice/piper1-gpl): MonKey ne riprende in C# la preparazione dei fonemi e la sintesi | GPL-3.0 | `GPL-3.0.txt` |
 | espeak-ng (https://github.com/espeak-ng/espeak-ng), compilato dal commit 724808c usato da Piper | GPL-3.0; `getopt.c` BSD-2-Clause; dati Unicode con licenza Unicode | `GPL-3.0.txt`, `espeak-ng-BSD-2-Clause.txt`, `espeak-ng-Unicode.txt` |
 
+Il setup installa anche, solo se manca o è più vecchio della 14.40, il **runtime Microsoft Visual C++ 2015-2022 (x64)** (`vc_redist.x64.exe`), che serve a ONNX Runtime. È il pacchetto ridistribuibile ufficiale di Microsoft, con la sua licenza: si installa come componente di sistema, a parte, e non fa parte di MonKey (non si toglie disinstallando MonKey, perché può servire ad altri programmi).
+
 ## Dati
 
 | Dati | Fonte | Licenza |

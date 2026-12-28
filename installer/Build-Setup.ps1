@@ -5,6 +5,7 @@ Crea il setup di MonKey per Windows: pubblica l'app (self-contained), la firma s
 .DESCRIPTION
 Servono:
   - le voci e espeak-ng in third_party/ (tools\Get-PiperVoices.ps1, tools\Build-EspeakNg.ps1): senza, niente setup;
+  - il runtime Visual C++ di Microsoft in third_party\vcredist (tools\Get-VcRedist.ps1), che serve a ONNX Runtime;
   - Inno Setup 6.7 (winget install JRSoftware.InnoSetup);
   - per -Sign: signtool (Windows SDK) e il certificato di firma installato nell'archivio dei certificati.
 
@@ -52,6 +53,11 @@ foreach ($f in 'third_party\voices\it_IT-serena-high.onnx', 'third_party\voices\
     if (-not (Test-Path (Join-Path $repo $f))) { throw "Manca ${f}: esegui tools\Get-PiperVoices.ps1 e tools\Build-EspeakNg.ps1" }
 }
 
+# Runtime Visual C++ per ONNX Runtime: il setup lo installa dove manca o è vecchio.
+$vcRedist = Join-Path $repo 'third_party\vcredist\vc_redist.x64.exe'
+if (-not (Test-Path $vcRedist)) { throw 'Manca third_party\vcredist\vc_redist.x64.exe: esegui tools\Get-VcRedist.ps1' }
+& (Join-Path $repo 'tools\Test-VcRedist.ps1') $vcRedist
+
 # Versione dal progetto
 $version = ([xml](Get-Content $project -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
 if (-not $version) { throw 'Versione non trovata nel .csproj' }
@@ -72,7 +78,7 @@ if ($Sign) {
 }
 
 # Setup
-$isccArgs = @("/DAppVersion=$version", "/DPublishDir=$publish")
+$isccArgs = @("/DAppVersion=$version", "/DPublishDir=$publish", "/DVCRedist=$vcRedist")
 if ($Sign) {
     $isccArgs += '/DSign'
     $isccArgs += "/Smonkey=`"$signtool`" $($signArgs -join ' ') `$f"
