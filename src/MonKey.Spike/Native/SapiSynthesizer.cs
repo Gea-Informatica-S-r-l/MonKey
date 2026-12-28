@@ -21,14 +21,15 @@ internal sealed class SapiSynthesizer : ISystemSynthesizer
     private const int SampleRate = 22050;
     private const int SpeakDefault = 0;            // sincrono
 
-    /// <param name="language">Codice SAPI della lingua in esadecimale (italiano: 410).</param>
-    public SapiSynthesizer(string language = "410")
+    /// <param name="languages">Codici SAPI delle lingue in esadecimale (italiano: 410; inglese: 409 USA, 809 Regno Unito).</param>
+    public SapiSynthesizer(params string[] languages)
     {
         var voices = new List<(string, string)>();
         try
         {
             foreach (var category in new[] { OneCoreVoices, ClassicVoices })
             {
+                foreach (var language in languages)
                 foreach (dynamic token in Tokens(category, language))
                     voices.Add(((string)token.Id, ShortName(token.GetDescription())));
                 if (voices.Count > 0) break;   // le classiche solo se mancano le OneCore

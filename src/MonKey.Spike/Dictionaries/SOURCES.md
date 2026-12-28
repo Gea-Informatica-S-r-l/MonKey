@@ -29,6 +29,15 @@ i nomi di repertorio di Tatoeba (Tom, Mary, Boston, ...) e una serie di 40.000 f
 | `it.blocked.txt` | Scritto per MonKey | Come il codice del progetto |
 | `it.ngrams.tsv` | Frasi italiane di [Tatoeba](https://tatoeba.org) (export `ita_sentences.tsv.bz2` del 25/12/2026), © i rispettivi autori su tatoeba.org | [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/) |
 | `it.corrections.tsv` | Scritto per MonKey, a partire dalle coppie con e senza accento di `it.tsv` | Come il codice del progetto |
+| `en.tsv` | [FrequencyWords](https://github.com/hermitdave/FrequencyWords) di Hermit Dave, lista `content/2018/en/en_50k.txt` (scaricata il 27/12/2026, SHA-256 `5351ff40…cfb458`), ricavata dai sottotitoli di [OpenSubtitles2018](http://opus.nlpl.eu/OpenSubtitles2018.php) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `en.blocked.txt` | Scritto per MonKey, in parte dalla lista `en` di [LDNOOBW](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `en.ngrams.tsv` | Frasi inglesi di [Tatoeba](https://tatoeba.org) (export `eng_sentences.tsv.bz2` del 26/12/2026), © i rispettivi autori su tatoeba.org | [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/) |
+
+Inglese: le frasi sono molte di più (2 milioni contro le italiane), quindi si tengono le coppie e terne viste
+almeno 5 volte (`Build-TatoebaNGrams.py ... 5`, con un file di correzioni vuoto); fuori anche i nomi di
+repertorio inglesi (Sami e Layla, Ziri e Rima, ...). I sottotitoli scrivono le contrazioni spezzate
+("don't" = "don" + "t"), come MonKey che divide le parole all'apostrofo: i pezzi (`don`, `t`, `dont`, ...)
+stanno in `en.blocked.txt`, così non vengono proposti. Non c'è `en.corrections.tsv`.
 
 Modifiche rispetto all'originale: parole portate in minuscolo, scartate le righe che non sono
 di sole lettere (forme elise come `l'`, parole con cifre o segni), duplicati sommati,

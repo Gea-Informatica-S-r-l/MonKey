@@ -13,11 +13,15 @@ internal sealed class SystemSpeech : ISpeech
     private readonly Lock gate = new();
     private CancellationTokenSource speaking = new();
 
-    public SystemSpeech(ISystemSynthesizer synthesizer, IAudioOutput output)
+    private readonly string language;
+
+    /// <param name="language">Lingua delle voci del sintetizzatore (es. "it"), per il testo prima della sintesi.</param>
+    public SystemSpeech(ISystemSynthesizer synthesizer, IAudioOutput output, string language)
     {
         this.synthesizer = synthesizer;
         this.output = output;
-        Voices = synthesizer.Voices.Select(v => new VoiceInfo(v.Id, v.Name, true, System: true)).ToList();
+        this.language = language;
+        Voices = synthesizer.Voices.Select(v => new VoiceInfo(v.Id, v.Name, true, language, System: true)).ToList();
     }
 
     public IReadOnlyList<VoiceInfo> Voices { get; }
@@ -44,7 +48,7 @@ internal sealed class SystemSpeech : ISpeech
         {
             try
             {
-                var audio = synthesizer.Synthesize(voice, TextNormalizer.Normalize("it", text), speed, out int sampleRate);
+                var audio = synthesizer.Synthesize(voice, TextNormalizer.Normalize(language, text), speed, out int sampleRate);
                 if (token.IsCancellationRequested || audio.Length == 0) return;
                 // Come Piper: il picco al volume scelto, così passando da una voce all'altra il volume non cambia.
                 float max = audio.Max(Math.Abs);

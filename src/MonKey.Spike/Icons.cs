@@ -34,6 +34,8 @@ internal static class Icons
     public const string System = "\uE770";      // computer con ingranaggio: scheda sistema delle opzioni
     public const string Download = "\uE896";    // freccia giù: aggiorna
     public const string Search = "\uE721";      // lente: cerca un aggiornamento
+    public const string Language = "\uE8C1";    // caratteri di due alfabeti: la voce segue la lingua di scrittura
+    public const string Zoom = "\uE71E";        // lente col +: la lente della tastiera (scheda tastiera)
     public const string Shield = "\uEA18";      // scudo: controllo del setup scaricato
     public const string Warning = "\uE7BA";     // triangolo: non riuscito, riprova
     public const string Tag = "\uE8EC";         // etichetta: versione

@@ -48,25 +48,6 @@ internal sealed class KeyboardState
     /// <summary>Vero dopo il tocco su Fn: la pagina funzioni mostra F1-F12.</summary>
     public bool FnArmed { get; private set; }
 
-    /// <summary>Ingrandimenti della lente, scelti in ordine toccando il tasto; dopo l'ultimo la lente si spegne.</summary>
-    public static readonly double[] LensLevels = [1.5, 2.0, 2.5];
-
-    /// <summary>0 = lente spenta, poi 1..<see cref="LensLevels"/>.Length.</summary>
-    public int LensLevel { get; private set; }
-
-    /// <summary>Modalità lente: tenendo fermo il dito, la tastiera si ingrandisce attorno a esso.</summary>
-    public bool LensMode => LensLevel > 0;
-
-    /// <summary>Quanto ingrandisce la lente al livello attuale (1 se spenta).</summary>
-    public double LensZoom => LensMode ? LensLevels[LensLevel - 1] : 1;
-
-    /// <summary>Spenta -> 1,5x -> 2x -> 2,5x -> spenta.</summary>
-    public void NextLensLevel()
-    {
-        LensLevel = (LensLevel + 1) % (LensLevels.Length + 1);
-        Changed?.Invoke();
-    }
-
     public ModifierState Get(Modifier m) => modifiers[m];
 
     public bool IsActive(Modifier m) => modifiers[m] != ModifierState.Off;

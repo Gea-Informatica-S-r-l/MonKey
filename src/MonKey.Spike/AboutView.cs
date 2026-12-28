@@ -56,11 +56,14 @@ internal sealed class AboutView : Grid
         [
             "FrequencyWords di Hermit Dave, dai sottotitoli di OpenSubtitles 2018 · CC BY-SA 4.0",
             "Frasi di Tatoeba, © gli autori · CC BY 2.0 FR",
+            "Parole bloccate inglesi, in parte da LDNOOBW · CC BY 4.0",
         ]),
         ("Voci",
         [
             "Serena, dataset committa/serena-synthetic-it-27h · CC BY 4.0",
             "Riccardo, M-AILABS Speech Dataset · licenza M-AILABS (tipo BSD)",
+            "Cori, registrazioni LibriVox, modello di Bryce Beattie · pubblico dominio",
+            "Joe, dataset OHF-Voice/voice-datasets · CC0",
         ]),
     ];
 

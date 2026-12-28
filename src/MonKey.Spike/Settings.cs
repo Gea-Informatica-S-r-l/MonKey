@@ -19,9 +19,24 @@ internal sealed class Settings
     // Voce: quella predefinita (identificativo di PiperSpeech), volume a gradini (10 = pieno, rispetto al volume
     // del sistema), velocità fra tre scelte (1 = normale).
     public const string DefaultVoice = "serena";
+
+    // Voce predefinita di ogni lingua, se l'utente non ne ha scelta una (identificativi di PiperSpeech).
+    private static readonly Dictionary<string, string> DefaultVoices = new() { ["it"] = DefaultVoice, ["en"] = "cori" };
+
+    /// <summary>
+    /// Lingua della voce quando non segue la lingua di scrittura: quella dell'interfaccia. Oggi l'interfaccia è solo
+    /// in italiano; quando la lingua si sceglierà nel setup, verrà da lì.
+    /// </summary>
+    public const string InterfaceLanguage = "it";
     public const int MaxVolume = 10;
     public const int MinVolume = 1;
     public static readonly IReadOnlyList<double> SpeedChoices = [0.8, 1.0, 1.25];
+
+    // Lente: ingrandimenti fra cui scegliere nella scheda tastiera (livello 0 = spenta, 1 = il primo, ...).
+    public static readonly IReadOnlyList<double> LensZooms = [1.5, 2.0, 2.5];
+
+    // Lingua di scrittura (predizione e simboli), codice BCP 47 come i dizionari: Dictionaries/<lingua>.tsv.
+    public const string DefaultTypingLanguage = "it";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -31,12 +46,15 @@ internal sealed class Settings
 
     private readonly string? file;
     private double suggestionBarHeight = DefaultSuggestionBarHeight;
-    private string voice = DefaultVoice;
+    private Dictionary<string, string> voices = new();
+    private bool voiceFollowsTyping;
     private int volume = MaxVolume;
     private double speed = 1.0;
     private string? keyboardScreen;
     private bool firstRunDone;
     private bool? checkUpdates;
+    private int lensLevel;
+    private string typingLanguage = DefaultTypingLanguage;
 
     private Settings(string? file) => this.file = file;
 
@@ -49,11 +67,33 @@ internal sealed class Settings
         set => Set(ref suggestionBarHeight, NormalizeBarHeight(value));
     }
 
-    /// <summary>Identificativo della voce (es. "serena"); se non esiste, la voce resta muta.</summary>
-    public string Voice
+    /// <summary>
+    /// La voce parla nella lingua di scrittura (tasto della barra) invece che in quella dell'interfaccia.
+    /// Spenta di solito: la voce serve a parlare con chi sta vicino, che parla la lingua di sempre.
+    /// </summary>
+    public bool VoiceFollowsTyping
     {
-        get => voice;
-        set => Set(ref voice, string.IsNullOrWhiteSpace(value) ? DefaultVoice : value);
+        get => voiceFollowsTyping;
+        set => Set(ref voiceFollowsTyping, value);
+    }
+
+    /// <summary>Lingua in cui parla la voce adesso.</summary>
+    public string VoiceLanguage => voiceFollowsTyping ? typingLanguage : InterfaceLanguage;
+
+    /// <summary>Identificativo della voce della lingua in cui parla adesso (es. "serena"); se non esiste, resta muta.</summary>
+    public string Voice => VoiceFor(VoiceLanguage);
+
+    /// <summary>La voce scelta per una lingua, o la sua predefinita.</summary>
+    public string VoiceFor(string language) =>
+        voices.GetValueOrDefault(language) ?? DefaultVoices.GetValueOrDefault(language) ?? DefaultVoice;
+
+    /// <summary>Sceglie la voce di una lingua.</summary>
+    public void SetVoice(string language, string id)
+    {
+        if (string.IsNullOrWhiteSpace(id) || VoiceFor(language) == id) return;
+        voices[language] = id;
+        Save();
+        Changed?.Invoke();
     }
 
     /// <summary>Da <see cref="MinVolume"/> a <see cref="MaxVolume"/>.</summary>
@@ -101,6 +141,26 @@ internal sealed class Settings
         set => Set(ref checkUpdates, value);
     }
 
+    /// <summary>Lente: 0 = spenta, poi 1..<see cref="LensZooms"/>.Count.</summary>
+    public int LensLevel
+    {
+        get => lensLevel;
+        set => Set(ref lensLevel, Math.Clamp(value, 0, LensZooms.Count));
+    }
+
+    /// <summary>Modalità lente: tenendo fermo il dito, la tastiera si ingrandisce attorno a esso.</summary>
+    public bool LensOn => lensLevel > 0;
+
+    /// <summary>Quanto ingrandisce la lente (1 se spenta).</summary>
+    public double LensZoom => LensOn ? LensZooms[lensLevel - 1] : 1;
+
+    /// <summary>Lingua di scrittura scelta col tasto della barra (es. "it", "en").</summary>
+    public string TypingLanguage
+    {
+        get => typingLanguage;
+        set => Set(ref typingLanguage, NormalizeLanguage(value));
+    }
+
     /// <summary>Percorso predefinito del file delle opzioni.</summary>
     public static string DefaultPath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MonKey", "settings.json");
@@ -116,12 +176,18 @@ internal sealed class Settings
             if (data != null)
             {
                 settings.suggestionBarHeight = NormalizeBarHeight(data.SuggestionBarHeight);
-                settings.voice = string.IsNullOrWhiteSpace(data.Voice) ? DefaultVoice : data.Voice;
+                settings.voices = data.Voices?.Where(e => !string.IsNullOrWhiteSpace(e.Value))
+                    .ToDictionary(e => e.Key, e => e.Value) ?? new();
+                // File di una versione precedente: una sola voce, italiana.
+                if (!settings.voices.ContainsKey("it") && !string.IsNullOrWhiteSpace(data.Voice)) settings.voices["it"] = data.Voice;
+                settings.voiceFollowsTyping = data.VoiceFollowsTyping;
                 settings.volume = Math.Clamp(data.Volume, MinVolume, MaxVolume);
                 settings.speed = NearestSpeed(data.Speed);
                 settings.keyboardScreen = string.IsNullOrWhiteSpace(data.KeyboardScreen) ? null : data.KeyboardScreen;
                 settings.firstRunDone = data.FirstRunDone;
                 settings.checkUpdates = data.CheckUpdates;
+                settings.lensLevel = Math.Clamp(data.LensLevel, 0, LensZooms.Count);
+                settings.typingLanguage = NormalizeLanguage(data.TypingLanguage);
             }
         }
         catch (JsonException) { }               // file rovinato: opzioni predefinite
@@ -133,6 +199,9 @@ internal sealed class Settings
     // Arrotondato: somme ripetute del passo non devono accumulare errori (0,36 + 0,04 = 0,39999…).
     private static double NormalizeBarHeight(double value) =>
         Math.Round(Math.Clamp(value, MinSuggestionBarHeight, MaxSuggestionBarHeight), 2);
+
+    private static string NormalizeLanguage(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? DefaultTypingLanguage : value.Trim().ToLowerInvariant();
 
     private static double NearestSpeed(double value) => SpeedChoices.MinBy(s => Math.Abs(s - value));
 
@@ -154,8 +223,9 @@ internal sealed class Settings
             var temp = file + ".tmp";
             var data = new Data
             {
-                SuggestionBarHeight = suggestionBarHeight, Voice = voice, Volume = volume, Speed = speed,
+                SuggestionBarHeight = suggestionBarHeight, Voices = voices, VoiceFollowsTyping = voiceFollowsTyping, Volume = volume, Speed = speed,
                 KeyboardScreen = keyboardScreen, FirstRunDone = firstRunDone, CheckUpdates = checkUpdates,
+                LensLevel = lensLevel, TypingLanguage = typingLanguage,
             };
             File.WriteAllText(temp, JsonSerializer.Serialize(data, JsonOptions));
             File.Move(temp, file, overwrite: true);
@@ -168,11 +238,16 @@ internal sealed class Settings
     private sealed class Data
     {
         public double SuggestionBarHeight { get; set; } = DefaultSuggestionBarHeight;
-        public string? Voice { get; set; } = DefaultVoice;
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? Voice { get; set; }                       // solo lettura: versioni precedenti
+        public Dictionary<string, string>? Voices { get; set; }   // lingua -> voce
+        public bool VoiceFollowsTyping { get; set; }
         public int Volume { get; set; } = MaxVolume;
         public double Speed { get; set; } = 1.0;
         public string? KeyboardScreen { get; set; }
         public bool FirstRunDone { get; set; }
         public bool? CheckUpdates { get; set; }
+        public int LensLevel { get; set; }
+        public string? TypingLanguage { get; set; } = DefaultTypingLanguage;
     }
 }

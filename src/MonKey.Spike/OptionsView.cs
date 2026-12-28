@@ -27,7 +27,7 @@ namespace MonKey.Spike;
 /// </para>
 /// <para>
 /// Schede pronte: voce (Serena / Riccardo, volume a gradini, velocità 0,8× / 1× / 1,25×, ▶ per provarla) e
-/// tastiera (altezza della barra dei suggerimenti con − / +: la striscia in alto cambia insieme, con tre
+/// tastiera (lente spenta o 1,5× / 2× / 2,5×; altezza della barra dei suggerimenti con − / +: la striscia in alto cambia insieme, con tre
 /// suggerimenti d'esempio).
 /// </para>
 /// </remarks>
@@ -58,9 +58,11 @@ internal sealed class OptionsView : Grid
     private const string LouderText = "Più forte";
     private const string TryText = "Prova";
     private const string WindowsVoiceText = "Voce di Windows";
+    private const string FollowTypingText = "Segue la tastiera";
     private const string BarText = "Barra dei suggerimenti";
     private const string LowerText = "Più bassa";
     private const string HigherText = "Più alta";
+    private const string LensText = "Lente";
     private const string SetupRowText = "Configurazione";
     private const string SetupAgainText = "Rifai la configurazione";
     private const string AutoCheckText = "Controllo aggiornamenti";
@@ -76,8 +78,12 @@ internal sealed class OptionsView : Grid
     private const string SearchText = "Cerca ora";
     private const string UpToDateText = "Aggiornato";
 
-    // Frase della prova della voce. È contenuto, non un comando: con le altre lingue verrà dal file della lingua.
-    private const string TrySentence = "Ciao, questa è la mia voce.";
+    // Frase della prova della voce, nella lingua della voce. È contenuto, non un comando.
+    private static readonly Dictionary<string, string> TrySentences = new()
+    {
+        ["it"] = "Ciao, questa è la mia voce.",
+        ["en"] = "Hello, this is my voice.",
+    };
 
     private static readonly IBrush PanelBrush = Rgb(0x18, 0x1B, 0x22);       // come lo sfondo della finestra
     private static readonly IBrush KeyBrush = Rgb(0x34, 0x3A, 0x46);
@@ -285,13 +291,15 @@ internal sealed class OptionsView : Grid
     /// </summary>
     private void BuildVoiceTab()
     {
-        Place(IconText(Icons.Contact, ActionIconSize, DimText), 1, 1, 1);
+        // Le voci della lingua in cui la voce parla adesso; la sigla della lingua sopra l'icona della riga.
+        var language = settings.VoiceLanguage;
+        Place(Cap(language.ToUpperInvariant(), IconText(Icons.Contact, ActionIconSize, DimText), DimText), 1, 1, 1);
         int column = 2;
-        foreach (var v in speech.Voices.Where(v => !v.System))
+        foreach (var v in speech.Voices.Where(v => !v.System && v.Language == language))
         {
             var name = Label(v.Name, VoiceNameSize, v.Available ? LightText : DimText);
             if (v.Available)
-                AddKey(name, v.Id == settings.Voice ? SelectedChoiceBrush : KeyBrush, () => settings.Voice = v.Id, 1, column, 2);
+                AddKey(name, v.Id == settings.Voice ? SelectedChoiceBrush : KeyBrush, () => settings.SetVoice(language, v.Id), 1, column, 2);
             else
                 Place(Body(name, SuggestionBrush), 1, column, 2);
             column += 2;
@@ -311,7 +319,16 @@ internal sealed class OptionsView : Grid
                 s == settings.Speed ? SelectedChoiceBrush : KeyBrush, () => settings.Speed = s, 3, column);
             column++;
         }
-        AddKey(Cap(TryText, IconText(Icons.Play, ActionIconSize, LightText)), KeyBrush, () => speech.Speak(TrySentence), 3, 5, 3);
+        AddKey(Cap(TryText, IconText(Icons.Play, ActionIconSize, LightText)), KeyBrush,
+            () => speech.Speak(TrySentences.GetValueOrDefault(language) ?? TrySentences["it"]), 3, 5, 3);
+
+        // La voce segue la lingua della tastiera (tasto della barra) sì / no, come il controllo degli aggiornamenti.
+        if (firstRun) return;
+        Place(Cap(FollowTypingText, IconText(Icons.Language, ActionIconSize, DimText), DimText), 4, 1, 1);
+        AddKey(Cap(OnText, IconText(Icons.Check, ActionIconSize, LightText)), settings.VoiceFollowsTyping ? SelectedChoiceBrush : KeyBrush,
+            () => settings.VoiceFollowsTyping = true, 4, 2, 2);
+        AddKey(Cap(OffText, IconText(Icons.Close, ActionIconSize, LightText)), !settings.VoiceFollowsTyping ? SelectedChoiceBrush : KeyBrush,
+            () => settings.VoiceFollowsTyping = false, 4, 4, 2);
     }
 
     /// <summary>
@@ -320,7 +337,8 @@ internal sealed class OptionsView : Grid
     /// </summary>
     private void AddSystemVoiceKey(int column)
     {
-        var voices = speech.Voices.Where(v => v.System).ToList();
+        var language = settings.VoiceLanguage;
+        var voices = speech.Voices.Where(v => v.System && v.Language == language).ToList();
         int selected = voices.FindIndex(v => v.Id == settings.Voice);
         var name = voices.Count == 0 ? "" : voices[Math.Max(selected, 0)].Name;
         var label = new TextBlock
@@ -339,10 +357,13 @@ internal sealed class OptionsView : Grid
             Place(Body(Cap(WindowsVoiceText, label, DimText), SuggestionBrush), 1, column, 2);
         else
             AddKey(Cap(WindowsVoiceText, label), selected >= 0 ? SelectedChoiceBrush : KeyBrush,
-                () => settings.Voice = voices[(selected + 1) % voices.Count].Id, 1, column, 2);
+                () => settings.SetVoice(language, voices[(selected + 1) % voices.Count].Id), 1, column, 2);
     }
 
-    /// <summary>Altezza della barra dei suggerimenti: − / + e una barra a gradini; la striscia in alto fa da anteprima.</summary>
+    /// <summary>
+    /// Altezza della barra dei suggerimenti: − / + e una barra a gradini; la striscia in alto fa da anteprima.
+    /// Lente: spenta (✕) o uno degli ingrandimenti, come le velocità della voce.
+    /// </summary>
     private void BuildKeyboardTab()
     {
         double scale = settings.SuggestionBarHeight / Settings.DefaultSuggestionBarHeight;
@@ -358,6 +379,16 @@ internal sealed class OptionsView : Grid
             Settings.SuggestionBarHeightStep, settings.SuggestionBarHeight), SuggestionBrush), 1, 3, 4);
         AddKey(Cap(HigherText, IconText(Icons.Add, ActionIconSize, LightText)), KeyBrush,
             () => settings.SuggestionBarHeight += Settings.SuggestionBarHeightStep, 1, 7);
+
+        Place(Cap(LensText, IconText(Icons.Zoom, ActionIconSize, DimText), DimText), 2, 1, 1);
+        AddKey(Cap(OffText, IconText(Icons.Close, ActionIconSize, LightText)), !settings.LensOn ? SelectedChoiceBrush : KeyBrush,
+            () => settings.LensLevel = 0, 2, 2);
+        for (int level = 1; level <= Settings.LensZooms.Count; level++)
+        {
+            int chosen = level;
+            AddKey(Label(Settings.LensZooms[level - 1].ToString("0.#", System.Globalization.CultureInfo.CurrentCulture) + "×", SpeedSize, LightText),
+                settings.LensLevel == level ? SelectedChoiceBrush : KeyBrush, () => settings.LensLevel = chosen, 2, 2 + level);
+        }
     }
 
     /// <summary>Barra a gradini: accesi fino al valore attuale.</summary>

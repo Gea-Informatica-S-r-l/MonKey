@@ -25,7 +25,6 @@ namespace MonKey.Spike;
 internal sealed class KeyboardWindow : Window
 {
     private readonly WindowsInputInjector injector = new();
-    private const string PredictionLanguage = "it";   // dizionario Dictionaries/it.tsv
     // ⚙ e ✕ nella barra in alto, metà della colonna 8 ciascuno: spazio fra i due e dai bordi (come fra i tasti),
     // dimensione dell'icona, colori (⚙ come i tasti, ✕ rosso come il Chiudi della conferma).
     private const double BarButtonGap = 6;
@@ -50,7 +49,8 @@ internal sealed class KeyboardWindow : Window
             Path.Combine(AppContext.BaseDirectory, "Voices"),
             Path.Combine(AppContext.BaseDirectory, "espeak-ng-data"),
             new WaveOutPlayer()),
-        new SystemSpeech(new SapiSynthesizer(), new WaveOutPlayer()));
+        new SystemSpeech(new SapiSynthesizer("410"), new WaveOutPlayer(), "it"),
+        new SystemSpeech(new SapiSynthesizer("809", "409"), new WaveOutPlayer(), "en"));
     private readonly PhraseBook phrases = PhraseBook.Load(PhraseBook.DefaultPath);   // frasi pronte
     private PixelRect appScreen;          // lo schermo delle applicazioni (non quello della tastiera)
     // Aggiornamenti da GitHub Releases (solo per MonKey installato dal setup); punto arancione su ⚙ se ce n'è uno.
@@ -70,17 +70,10 @@ internal sealed class KeyboardWindow : Window
         Background = new SolidColorBrush(Color.FromRgb(0x18, 0x1B, 0x22));
 
         cursor = new VirtualCursor(() => hwnd, overlay.MoveTo);
-        // Le parole apprese restano sul PC dell'utente, in un file di testo locale.
-        var learned = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "MonKey", "prediction.txt");
-        keys = new KeyboardController(injector, cursor, new KeyboardState(),
-            new NGramPredictor(
-                FrequencyDictionary.Load(FrequencyDictionary.PathFor(PredictionLanguage)),
-                NGramDictionary.Load(NGramDictionary.PathFor(PredictionLanguage)),
-                BlockedWords.Load(BlockedWords.PathFor(PredictionLanguage)),
-                Corrections.Load(Corrections.PathFor(PredictionLanguage)),
-                learned),
-            phrases, speech);
+        // Predizione nella lingua di scrittura del tasto della barra; le altre lingue si caricano quando si scelgono.
+        var predictor = new LanguagePredictor(settings.TypingLanguage);
+        keys = new KeyboardController(injector, cursor, new KeyboardState(), predictor,
+            phrases, speech, settings);
         cursor.Applied += keys.ResetTyping;   // un clic sposta il cursore di testo
         PlaceOnScreen(screenIndex);
         Content = BuildLayout();
@@ -107,6 +100,13 @@ internal sealed class KeyboardWindow : Window
         splash.AboutRequested += OpenAbout;
         ApplySpeechSettings();
         settings.Changed += ApplySpeechSettings;
+        settings.Changed += () =>
+        {
+            if (predictor.Language == settings.TypingLanguage) return;
+            predictor.Language = settings.TypingLanguage;
+            keys.Typing.Refresh();   // suggerimenti nella lingua nuova (o nessuno mentre carica)
+        };
+        predictor.Ready += keys.Typing.Refresh;
 
         keys.PhraseEditorRequested += OpenPhraseEditor;
         updateDot.IsVisible = false;
