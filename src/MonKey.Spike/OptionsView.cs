@@ -362,7 +362,8 @@ internal sealed class OptionsView : Grid
 
     /// <summary>
     /// Altezza della barra dei suggerimenti: − / + e una barra a gradini; la striscia in alto fa da anteprima.
-    /// Lente: spenta (✕) o uno degli ingrandimenti, come le velocità della voce.
+    /// Lente: spenta (✕) o uno degli ingrandimenti, come le velocità della voce; se è accesa, in fondo compare
+    /// il tempo di stabilità della mano, con − / + e una barra a gradini.
     /// </summary>
     private void BuildKeyboardTab()
     {
@@ -390,14 +391,25 @@ internal sealed class OptionsView : Grid
                 settings.LensLevel == level ? SelectedChoiceBrush : KeyBrush, () => settings.LensLevel = chosen, 2, 2 + level);
         }
 
-        // Quanto tenere premuti ␣ (frasi) e ⇄ (touchpad).
+        // Quanto tenere premuti ␣ (frasi) e ⇄ (touchpad): con la lente accesa si propongono tempi più lunghi.
         Place(Cap(S.Hold, IconText(Icons.Clock, ActionIconSize, DimText), DimText), 3, 1, 1);
-        for (int level = 0; level < Settings.HoldTimes.Count; level++)
+        for (int level = 0; level < settings.HoldChoices.Count; level++)
         {
             int chosen = level;
-            AddKey(Label(Settings.HoldTimes[level].ToString("0.0", S.Culture) + " s", SpeedSize, LightText),
+            AddKey(Label(settings.HoldChoices[level].ToString("0.0", S.Culture) + " s", SpeedSize, LightText),
                 settings.HoldLevel == level ? SelectedChoiceBrush : KeyBrush, () => settings.HoldLevel = chosen, 3, 2 + level);
         }
+
+        // Tempo di stabilità: solo con la lente accesa. Il predefinito è il gradino centrale.
+        if (!settings.LensOn) return;
+        Place(Cap(S.Steady, IconText(Icons.Touch, ActionIconSize, DimText), DimText), 4, 1, 1);
+        AddKey(Cap(S.Shorter, IconText(Icons.Remove, ActionIconSize, LightText)), KeyBrush, () => settings.SteadyLevel--, 4, 2);
+        var seconds = settings.SteadyTime.TotalSeconds.ToString("0.00", S.Culture) + " s";
+        var gauge = new StackPanel { Spacing = CaptionGap, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+        gauge.Children.Add(Label(seconds, SpeedSize, LightText));
+        gauge.Children.Add(Steps(0, Settings.SteadyTimes.Count - 1, 1, settings.SteadyLevel));
+        Place(Body(gauge, SuggestionBrush), 4, 3, 3);
+        AddKey(Cap(S.Longer, IconText(Icons.Add, ActionIconSize, LightText)), KeyBrush, () => settings.SteadyLevel++, 4, 6);
     }
 
     /// <summary>Barra a gradini: accesi fino al valore attuale.</summary>

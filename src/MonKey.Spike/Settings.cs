@@ -35,6 +35,16 @@ internal sealed class Settings
     // Il primo (0,5 s) è il predefinito; più corti si confonderebbero col tocco.
     public static readonly IReadOnlyList<double> HoldTimes = [0.5, 0.8, 1.2, 1.6];
 
+    // Con la lente accesa i tempi sono più lunghi: chi la usa resta appoggiato a lungo anche per un semplice tocco.
+    // La scelta è separata, così spegnendo la lente torna quella di prima.
+    public static readonly IReadOnlyList<double> LensHoldTimes = [1.2, 1.6, 2.0];
+
+    // Lente, tempo di stabilità in millisecondi: quanto la mano deve restare appoggiata perché il tasto si illumini, e poi
+    // quanto deve restare staccata perché parta. Si somma alla pressione prolungata su ␣ e ⇄. Il predefinito (350) sta
+    // al centro della barra di regolazione, quindi i passi sono più fitti sotto e più larghi sopra.
+    public static readonly IReadOnlyList<int> SteadyTimes = [200, 250, 300, 350, 500, 700, 900];
+    public const int DefaultSteadyLevel = 3;
+
     // Lingua di scrittura (predizione e simboli), codice BCP 47 come i dizionari: Dictionaries/<lingua>.tsv.
     // Finché l'utente non la cambia col tasto della barra è quella dell'interfaccia; questa vale per i dizionari.
     public const string DefaultTypingLanguage = "it";
@@ -56,6 +66,8 @@ internal sealed class Settings
     private bool? checkUpdates;
     private int lensLevel;
     private int holdLevel;
+    private int lensHoldLevel;
+    private int steadyLevel = DefaultSteadyLevel;
     private string? typingLanguage;
     private string? interfaceLanguage;
     private readonly string defaultInterfaceLanguage;
@@ -167,15 +179,35 @@ internal sealed class Settings
         set => Set(ref lensLevel, Math.Clamp(value, 0, LensZooms.Count));
     }
 
-    /// <summary>Pressione prolungata: indice in <see cref="HoldTimes"/> (0 = 0,5 s).</summary>
+    /// <summary>Tempi della pressione prolungata fra cui scegliere adesso: più lunghi con la lente accesa.</summary>
+    public IReadOnlyList<double> HoldChoices => LensOn ? LensHoldTimes : HoldTimes;
+
+    /// <summary>Pressione prolungata: indice in <see cref="HoldChoices"/>, ricordato a parte con la lente accesa.</summary>
     public int HoldLevel
     {
-        get => holdLevel;
-        set => Set(ref holdLevel, Math.Clamp(value, 0, HoldTimes.Count - 1));
+        get => LensOn ? lensHoldLevel : holdLevel;
+        set
+        {
+            if (LensOn) Set(ref lensHoldLevel, Math.Clamp(value, 0, LensHoldTimes.Count - 1));
+            else Set(ref holdLevel, Math.Clamp(value, 0, HoldTimes.Count - 1));
+        }
     }
 
-    /// <summary>Quanto tenere premuti ␣ e ⇄ per le frasi e il touchpad.</summary>
-    public TimeSpan HoldTime => TimeSpan.FromSeconds(HoldTimes[holdLevel]);
+    /// <summary>Tempo di stabilità della lente: indice in <see cref="SteadyTimes"/>.</summary>
+    public int SteadyLevel
+    {
+        get => steadyLevel;
+        set => Set(ref steadyLevel, Math.Clamp(value, 0, SteadyTimes.Count - 1));
+    }
+
+    /// <summary>Con la lente: contatto ininterrotto che illumina il tasto, e distacco che lo fa partire.</summary>
+    public TimeSpan SteadyTime => TimeSpan.FromMilliseconds(SteadyTimes[steadyLevel]);
+
+    /// <summary>
+    /// Quanto tenere premuti ␣ e ⇄ per le frasi e il touchpad. Con la lente si conta da quando il tasto si illumina,
+    /// quindi in tutto <see cref="SteadyTime"/> in più.
+    /// </summary>
+    public TimeSpan HoldTime => TimeSpan.FromSeconds(HoldChoices[HoldLevel]);
 
     /// <summary>Modalità lente: tenendo fermo il dito, la tastiera si ingrandisce attorno a esso.</summary>
     public bool LensOn => lensLevel > 0;
@@ -242,6 +274,8 @@ internal sealed class Settings
                 settings.checkUpdates = data.CheckUpdates;
                 settings.lensLevel = Math.Clamp(data.LensLevel, 0, LensZooms.Count);
                 settings.holdLevel = Math.Clamp(data.HoldLevel, 0, HoldTimes.Count - 1);
+                settings.lensHoldLevel = Math.Clamp(data.LensHoldLevel, 0, LensHoldTimes.Count - 1);
+                settings.steadyLevel = Math.Clamp(data.SteadyLevel, 0, SteadyTimes.Count - 1);
                 settings.typingLanguage = string.IsNullOrWhiteSpace(data.TypingLanguage) ? null : NormalizeLanguage(data.TypingLanguage);
                 settings.interfaceLanguage = Strings.IsSupported(data.InterfaceLanguage) ? data.InterfaceLanguage : null;
             }
@@ -280,7 +314,7 @@ internal sealed class Settings
             {
                 SuggestionBarHeight = suggestionBarHeight, Voices = voices, VoiceFollowsTyping = voiceFollowsTyping, Volume = volume, Speed = speed,
                 KeyboardScreen = keyboardScreen, FirstRunDone = firstRunDone, CheckUpdates = checkUpdates,
-                LensLevel = lensLevel, HoldLevel = holdLevel, TypingLanguage = typingLanguage, InterfaceLanguage = interfaceLanguage,
+                LensLevel = lensLevel, HoldLevel = holdLevel, LensHoldLevel = lensHoldLevel, SteadyLevel = steadyLevel, TypingLanguage = typingLanguage, InterfaceLanguage = interfaceLanguage,
             };
             File.WriteAllText(temp, JsonSerializer.Serialize(data, JsonOptions));
             File.Move(temp, file, overwrite: true);
@@ -304,6 +338,8 @@ internal sealed class Settings
         public bool? CheckUpdates { get; set; }
         public int LensLevel { get; set; }
         public int HoldLevel { get; set; }
+        public int LensHoldLevel { get; set; }
+        public int SteadyLevel { get; set; } = DefaultSteadyLevel;
         public string? TypingLanguage { get; set; }
         public string? InterfaceLanguage { get; set; }               // null = quella del setup
     }

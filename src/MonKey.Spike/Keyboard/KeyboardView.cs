@@ -27,17 +27,24 @@ namespace MonKey.Spike.Keyboard;
 /// I tasti con pressione prolungata si riempiono dal basso mentre il dito ci resta sopra.
 /// </para>
 /// <para>
-/// <b>Lente</b> (se accesa nella scheda tastiera delle opzioni): quando il dito resta fermo per un attimo, la griglia dei tasti
+/// <b>Lente</b> (se accesa nella scheda tastiera delle opzioni): appena la mano tocca, la griglia dei tasti
 /// si ingrandisce attorno al dito, così il tasto sotto il dito resta fermo e per passare al vicino serve
 /// un movimento più ampio. Vicino ai bordi la griglia scorre. La barra in alto non si ingrandisce:
 /// al posto del tasto della lingua, di ⚙ e di ✕ mostra un ✕ che annulla.
+/// </para>
+/// <para>
+/// Con la lente accesa un tocco breve non scrive mai: chi la usa appoggia la mano con fatica. Il tasto si illumina solo dopo
+/// <see cref="Settings.SteadyTime"/> di contatto ininterrotto, e parte solo dopo altrettanto distacco di tutta la mano.
+/// Un distacco più breve continua lo stesso gesto, con la lente dov'era; un contatto più breve non cambia il tasto illuminato.
+/// Vale per tutti i tasti, anche quelli su cui la lente non parte (suggerimenti, lingua, ␣ e ⇄), ma non nella pagina touchpad.
 /// </para>
 /// </remarks>
 internal sealed class KeyboardView : Grid
 {
     private const double KeyGap = 6;                                       // metà dello spazio fra due tasti
 
-    // Lente: dopo quanto il dito fermo la fa partire, quanto può tremare restando "fermo",
+    // Lente: parte al primo contatto; se il gesto è cominciato su un tasto senza lente (suggerimenti, ␣, ⇄) e il dito
+    // scivola sugli altri, dopo quanto il dito fermo la fa partire, quanto può tremare restando "fermo",
     // in quanto tempo ingrandisce (quanto, lo sceglie la scheda tastiera delle opzioni: Settings.LensZooms),
     // fascia sui bordi che fa scorrere e velocità massima.
     private static readonly TimeSpan LensDelay = TimeSpan.FromMilliseconds(300);
@@ -45,10 +52,6 @@ internal sealed class KeyboardView : Grid
     private static readonly TimeSpan LensAnimation = TimeSpan.FromMilliseconds(150);
     private const double LensEdgeBand = 0.15;                              // frazione della larghezza / altezza
     private const double LensPanSpeed = 700;                               // pixel al secondo, sul bordo estremo
-
-    // Antirimbalzo con la lente accesa: un distacco del dito più breve di così non fa partire il tasto,
-    // e il dito che si riappoggia continua lo stesso gesto (chi usa la lente ha spesso un tocco instabile).
-    private static readonly TimeSpan ReleaseDebounce = TimeSpan.FromMilliseconds(200);
 
     private static readonly IBrush NormalBrush = Rgb(0x34, 0x3A, 0x46);
     private static readonly IBrush KeypadBrush = Rgb(0x26, 0x30, 0x44);
@@ -95,8 +98,13 @@ internal sealed class KeyboardView : Grid
     private KeyVisual? current;        // tasto evidenziato
     private IPointer? activePointer;   // si segue un dito alla volta
     private bool longPressFired;       // dopo la pressione prolungata il dito è ignorato fino al rilascio
-    private readonly DispatcherTimer releaseTimer = new() { Interval = ReleaseDebounce };
-    private bool releasePending;       // dito staccato da meno di ReleaseDebounce: il tasto non è ancora partito
+    // Gesto con la lente accesa: tempi di stabilità e tutti i contatti della mano, dal più vecchio, con la posizione nella vista.
+    private bool steadyMode;           // deciso all'inizio del gesto
+    private bool settled;              // il contatto seguito dura da almeno SteadyTime: illumina i tasti
+    private readonly Stopwatch contact = new();   // da quanto dura il contatto seguito
+    private readonly List<(IPointer Pointer, Point Position)> contacts = new();
+    private readonly DispatcherTimer releaseTimer = new();
+    private bool releasePending;       // mano staccata da meno di SteadyTime: il tasto non è ancora partito
     private bool renderQueued;
     private Control? passwordLock;      // lucchetto sopra i suggerimenti, visibile in un campo password
     private bool renderAfterGesture;   // il campo è cambiato col dito giù: si ridisegna quando si stacca
@@ -145,8 +153,9 @@ internal sealed class KeyboardView : Grid
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Bubble);
         AddHandler(PointerMovedEvent, OnMoved, RoutingStrategies.Bubble);
         AddHandler(PointerReleasedEvent, OnReleased, RoutingStrategies.Bubble);
-        AddHandler(PointerCaptureLostEvent, (_, e) => { if (e.Pointer == activePointer) EndGesture(); },
-            RoutingStrategies.Bubble);
+        // Anche Direct: un contatto annullato da Windows e non segnalato resterebbe "appoggiato" per sempre.
+        AddHandler(PointerCaptureLostEvent, (_, e) => OnCaptureLost(e.Pointer),
+            RoutingStrategies.Direct | RoutingStrategies.Bubble);
         tickTimer.Tick += (_, _) => OnTick();
         releaseTimer.Tick += (_, _) => { if (releasePending) FinishRelease(); };
 
@@ -181,6 +190,12 @@ internal sealed class KeyboardView : Grid
     private void Render()
     {
         renderQueued = false;
+        if (steadyMode && !longPressFired && (activePointer != null || releasePending))
+        {
+            // I gesti con la lente durano a lungo: un ridisegno (es. cambio di finestra attiva) farebbe perdere il tasto.
+            renderAfterGesture = true;
+            return;
+        }
         renderAfterGesture = false;
         SetCurrent(null);
         EndLens();
@@ -432,32 +447,48 @@ internal sealed class KeyboardView : Grid
 
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (activePointer != null) return;   // un secondo dito non conta
-        activePointer = e.Pointer;
-        e.Pointer.Capture(this);
-        if (releasePending)
+        if (activePointer != null)
         {
-            // Il dito si era staccato per un attimo: è lo stesso gesto, con la lente dov'era.
-            releasePending = false;
-            releaseTimer.Stop();
-            Track(e);
-            if (current?.Def.LongPress != null) held.Start();
-            e.Handled = true;
+            // Un secondo dito non conta; con la lente è un altro punto della mano: finché è giù, la mano non si è staccata.
+            if (steadyMode && e.Pointer != activePointer)
+            {
+                SetContact(e.Pointer, e.GetPosition(this));
+                e.Pointer.Capture(this);
+                e.Handled = true;
+            }
             return;
         }
-        longPressFired = false;
-        Track(e);
-        stillAnchor = fingerInViewport;
-        still.Restart();
-        tickClock.Restart();
-        tickTimer.Start();
+        activePointer = e.Pointer;
+        e.Pointer.Capture(this);
         e.Handled = true;
+        if (!releasePending)
+        {
+            longPressFired = false;
+            contacts.Clear();
+            steadyMode = settings.LensOn && controller.State.Page != KeyboardPage.Touchpad;
+            tickClock.Restart();
+            tickTimer.Start();
+        }
+        releasePending = false;   // se la mano si era staccata per un attimo è lo stesso gesto, con la lente dov'era
+        releaseTimer.Stop();
+        if (steadyMode)
+        {
+            SetContact(e.Pointer, e.GetPosition(this));
+            Follow(e.GetPosition(this));
+            StartLensAtContact();
+            return;
+        }
+        Locate(e.GetPosition(this));
+        Highlight();
     }
 
     private void OnMoved(object? sender, PointerEventArgs e)
     {
+        var position = e.GetPosition(this);
+        if (contacts.Any(c => c.Pointer == e.Pointer)) SetContact(e.Pointer, position);
         if (e.Pointer != activePointer || longPressFired) return;
-        Track(e);
+        Locate(position);
+        if (!steadyMode || settled) Highlight();
         // Un movimento oltre la tolleranza fa ripartire l'attesa della lente da qui.
         if (!lensOn && Distance(fingerInViewport, stillAnchor) > LensStillTolerance)
         {
@@ -469,20 +500,73 @@ internal sealed class KeyboardView : Grid
 
     private void OnReleased(object? sender, PointerReleasedEventArgs e)
     {
+        contacts.RemoveAll(c => c.Pointer == e.Pointer);
         if (e.Pointer != activePointer) return;
         e.Handled = true;
+        // Il tempo può essere scaduto dopo l'ultimo battito del timer.
+        if (steadyMode && !settled && !longPressFired && contact.Elapsed >= settings.SteadyTime) Settle();
         activePointer = null;      // prima di liberare il dito: la perdita della cattura non deve chiudere il gesto
         e.Pointer.Capture(null);
-        if (settings.LensOn && controller.State.Page != KeyboardPage.Touchpad && !longPressFired)
+        if (FollowAnotherContact()) return;
+        if (steadyMode && !longPressFired)
         {
-            // Antirimbalzo: il tasto parte solo se il dito resta staccato per ReleaseDebounce.
-            // Intanto tutto resta com'è (evidenziazione, lente); la pressione prolungata si ferma.
+            // Il tasto illuminato parte solo se la mano resta staccata per SteadyTime. Intanto tutto resta com'è
+            // (evidenziazione, lente); la pressione prolungata si ferma.
             releasePending = true;
             held.Stop();
+            releaseTimer.Interval = settings.SteadyTime;
             releaseTimer.Start();
             return;
         }
         FinishRelease();
+    }
+
+    /// <summary>Contatto annullato dal sistema: se era l'ultimo della mano il gesto finisce senza scrivere niente.</summary>
+    private void OnCaptureLost(IPointer pointer)
+    {
+        contacts.RemoveAll(c => c.Pointer == pointer);
+        if (pointer != activePointer) return;
+        activePointer = null;
+        if (!FollowAnotherContact()) EndGesture();
+    }
+
+    private void SetContact(IPointer pointer, Point position)
+    {
+        int index = contacts.FindIndex(c => c.Pointer == pointer);
+        if (index < 0) contacts.Add((pointer, position));
+        else contacts[index] = (pointer, position);
+    }
+
+    /// <summary>
+    /// Il contatto seguito si è staccato ma la mano è ancora appoggiata: si segue l'ultimo punto arrivato,
+    /// che deve stabilizzarsi a sua volta. Dopo una pressione prolungata si aspetta soltanto che si stacchi.
+    /// </summary>
+    private bool FollowAnotherContact()
+    {
+        if (contacts.Count == 0) return false;
+        var next = contacts[^1];
+        activePointer = next.Pointer;
+        if (!longPressFired) Follow(next.Position);
+        return true;
+    }
+
+    /// <summary>Con la lente: comincia un contatto, che per ora non illumina né cambia nessun tasto.</summary>
+    private void Follow(Point position)
+    {
+        held.Stop();
+        settled = false;
+        contact.Restart();
+        Locate(position);
+    }
+
+    /// <summary>Il contatto è durato abbastanza: da qui illumina il tasto sotto il dito e lo segue.</summary>
+    private void Settle()
+    {
+        settled = true;
+        stillAnchor = fingerInViewport;
+        still.Restart();
+        Highlight();
+        if (current?.Def.LongPress != null) held.Start();   // stesso tasto di prima di un breve distacco: riprende
     }
 
     /// <summary>Il dito si è staccato davvero: parte il tasto evidenziato e il gesto finisce.</summary>
@@ -498,6 +582,8 @@ internal sealed class KeyboardView : Grid
     private void EndGesture()
     {
         activePointer = null;
+        contacts.Clear();
+        settled = false;
         releasePending = false;
         releaseTimer.Stop();
         longPressFired = false;
@@ -507,14 +593,21 @@ internal sealed class KeyboardView : Grid
         if (renderAfterGesture) QueueRender();
     }
 
-    /// <summary>Annota dove sta il dito ed evidenzia il tasto sotto di esso.</summary>
-    private void Track(PointerEventArgs e)
+    /// <summary>Annota dove sta il dito (in coordinate della vista).</summary>
+    private void Locate(Point position)
     {
-        fingerInViewport = e.GetPosition(viewport);
-        fingerInside = new Rect(Bounds.Size).Contains(e.GetPosition(this));
-        if (!fingerInside) SetCurrent(null);                                // fuori dalla tastiera: annulla
-        else if (KeyAt(e.GetPosition(bar)) is { } key) SetCurrent(key);     // sugli spazi resta l'ultimo
+        fingerInViewport = position - viewport.Bounds.Position;
+        fingerInside = new Rect(Bounds.Size).Contains(position);
     }
+
+    /// <summary>Evidenzia il tasto sotto il dito.</summary>
+    private void Highlight()
+    {
+        if (!fingerInside) SetCurrent(null);                // fuori dalla tastiera: annulla
+        else if (KeyUnderFinger() is { } key) SetCurrent(key);   // sugli spazi resta l'ultimo
+    }
+
+    private KeyVisual? KeyUnderFinger() => KeyAt(fingerInViewport + viewport.Bounds.Position);
 
     /// <summary>Il tasto sotto il punto (in coordinate della barra), tenendo conto della lente.</summary>
     private KeyVisual? KeyAt(Point inBar)
@@ -538,29 +631,40 @@ internal sealed class KeyboardView : Grid
 
     private static double Distance(Point a, Point b) => Math.Sqrt((a - b).X * (a - b).X + (a - b).Y * (a - b).Y);
 
-    /// <summary>Ogni 16 ms mentre il dito è giù: riempimento della pressione prolungata, lente, scorrimento.</summary>
+    /// <summary>Ogni 16 ms durante il gesto: riempimento della pressione prolungata, stabilità, lente, scorrimento.</summary>
     private void OnTick()
     {
         double dt = tickClock.Elapsed.TotalSeconds;
         tickClock.Restart();
         UpdateHold();
-        if (activePointer == null || longPressFired) return;
+        if (longPressFired || !steadyMode) return;
 
-        if (!lensOn) { if (ShouldStartLens()) StartLens(); return; }
+        if (activePointer != null && !settled && contact.Elapsed >= settings.SteadyTime) Settle();
+        bool tracking = activePointer != null && settled;
+        if (!lensOn) { if (tracking && ShouldStartLens()) StartLens(); return; }
 
-        // Ingrandimento progressivo, poi scorrimento se il dito è nella fascia di un bordo.
+        // Ingrandimento progressivo, che continua anche a mano staccata. Lo scorrimento, se il dito è nella fascia
+        // di un bordo, solo a contatto stabile: prima la lente resta ferma dov'è.
         double grow = Math.Min(1, lensGrow.Elapsed / LensAnimation);
         lensZoom = 1 + (settings.LensZoom - 1) * (1 - (1 - grow) * (1 - grow));
-        lensPan += EdgePush() * LensPanSpeed * dt;
+        if (tracking) lensPan += EdgePush() * LensPanSpeed * dt;
         ApplyLens();
         // La griglia si è mossa sotto il dito fermo: il tasto sotto il dito può essere cambiato.
-        if (fingerInside && KeyAt(new Point(0, bar.Bounds.Height) + (Vector)fingerInViewport) is { } key) SetCurrent(key);
+        if (tracking && fingerInside) Highlight();
+    }
+
+    /// <summary>
+    /// La lente parte appena la mano tocca, se sotto non c'è un tasto su cui non deve partire e se un distacco breve
+    /// non ha lasciato illuminato un tasto (la griglia non deve cambiare sotto una scelta già fatta).
+    /// </summary>
+    private void StartLensAtContact()
+    {
+        if (lensOn || current != null || !new Rect(viewport.Bounds.Size).Contains(fingerInViewport)) return;
+        if (KeyUnderFinger() is null or { InBar: false, Def.LongPress: null }) StartLens();
     }
 
     private bool ShouldStartLens() =>
-        settings.LensOn
-        && controller.State.Page != KeyboardPage.Touchpad
-        && still.Elapsed >= LensDelay
+        still.Elapsed >= LensDelay
         && new Rect(viewport.Bounds.Size).Contains(fingerInViewport)
         && current is { InBar: false, Def.LongPress: null };   // non sui suggerimenti né su ⇄
 
