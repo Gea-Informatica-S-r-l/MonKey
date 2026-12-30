@@ -204,8 +204,8 @@ internal sealed class Settings
     public TimeSpan SteadyTime => TimeSpan.FromMilliseconds(SteadyTimes[steadyLevel]);
 
     /// <summary>
-    /// Quanto tenere premuti ␣ e ⇄ per le frasi e il touchpad. Con la lente si conta da quando il tasto si illumina,
-    /// quindi in tutto <see cref="SteadyTime"/> in più.
+    /// Quanto tenere premuti ␣ e ⇄ per le frasi e il touchpad. Con la lente si aggiungono prima <see cref="SteadyTime"/>
+    /// (il tasto si illumina) e un secondo di attesa senza riempimento (KeyboardView).
     /// </summary>
     public TimeSpan HoldTime => TimeSpan.FromSeconds(HoldChoices[HoldLevel]);
 

@@ -36,15 +36,15 @@ namespace MonKey.Spike.Keyboard;
 /// Con la lente accesa un tocco breve non scrive mai: chi la usa appoggia la mano con fatica. Il tasto si illumina solo dopo
 /// <see cref="Settings.SteadyTime"/> di contatto ininterrotto, e parte solo dopo altrettanto distacco di tutta la mano.
 /// Un distacco più breve continua lo stesso gesto, con la lente dov'era; un contatto più breve non cambia il tasto illuminato.
-/// Vale per tutti i tasti, anche quelli su cui la lente non parte (suggerimenti, lingua, ␣ e ⇄), ma non nella pagina touchpad.
+/// Vale per tutti i tasti, anche quelli della barra, su cui la lente non parte (suggerimenti, lingua), ma non nella pagina touchpad.
 /// </para>
 /// </remarks>
 internal sealed class KeyboardView : Grid
 {
     private const double KeyGap = 6;                                       // metà dello spazio fra due tasti
 
-    // Lente: parte al primo contatto; se il gesto è cominciato su un tasto senza lente (suggerimenti, ␣, ⇄) e il dito
-    // scivola sugli altri, dopo quanto il dito fermo la fa partire, quanto può tremare restando "fermo",
+    // Lente: parte al primo contatto; se il gesto è cominciato sulla barra (suggerimenti, lingua) e il dito
+    // scivola sui tasti, dopo quanto il dito fermo la fa partire, quanto può tremare restando "fermo",
     // in quanto tempo ingrandisce (quanto, lo sceglie la scheda tastiera delle opzioni: Settings.LensZooms),
     // fascia sui bordi che fa scorrere e velocità massima.
     private static readonly TimeSpan LensDelay = TimeSpan.FromMilliseconds(300);
@@ -52,6 +52,10 @@ internal sealed class KeyboardView : Grid
     private static readonly TimeSpan LensAnimation = TimeSpan.FromMilliseconds(150);
     private const double LensEdgeBand = 0.15;                              // frazione della larghezza / altezza
     private const double LensPanSpeed = 700;                               // pixel al secondo, sul bordo estremo
+
+    // Con la lente, da quando ␣ o ⇄ si illumina a quando comincia il conteggio della pressione prolungata: vedere subito il
+    // riempimento disorienta, e in questo tempo si può staccare con calma per un semplice tocco.
+    private static readonly TimeSpan LensHoldDelay = TimeSpan.FromSeconds(1);
 
     private static readonly IBrush NormalBrush = Rgb(0x34, 0x3A, 0x46);
     private static readonly IBrush KeypadBrush = Rgb(0x26, 0x30, 0x44);
@@ -654,19 +658,19 @@ internal sealed class KeyboardView : Grid
     }
 
     /// <summary>
-    /// La lente parte appena la mano tocca, se sotto non c'è un tasto su cui non deve partire e se un distacco breve
+    /// La lente parte appena la mano tocca i tasti (non la barra), se un distacco breve
     /// non ha lasciato illuminato un tasto (la griglia non deve cambiare sotto una scelta già fatta).
     /// </summary>
     private void StartLensAtContact()
     {
         if (lensOn || current != null || !new Rect(viewport.Bounds.Size).Contains(fingerInViewport)) return;
-        if (KeyUnderFinger() is null or { InBar: false, Def.LongPress: null }) StartLens();
+        StartLens();
     }
 
     private bool ShouldStartLens() =>
         still.Elapsed >= LensDelay
         && new Rect(viewport.Bounds.Size).Contains(fingerInViewport)
-        && current is { InBar: false, Def.LongPress: null };   // non sui suggerimenti né su ⇄
+        && current is { InBar: false };   // non sui tasti della barra
 
     private void StartLens()
     {
@@ -745,7 +749,9 @@ internal sealed class KeyboardView : Grid
     private void UpdateHold()
     {
         if (current?.Def.LongPress is not { } longPress || !held.IsRunning) return;
-        var progress = Math.Min(1.0, held.Elapsed / settings.HoldTime);
+        var elapsed = held.Elapsed - (steadyMode ? LensHoldDelay : TimeSpan.Zero);
+        if (elapsed < TimeSpan.Zero) return;   // con la lente il riempimento comincia più tardi
+        var progress = Math.Min(1.0, elapsed / settings.HoldTime);
         current.Fill.Height = current.Body.Bounds.Height * progress;
         if (progress < 1.0) return;
 

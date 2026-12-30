@@ -189,10 +189,10 @@ Differenze di Avalonia 12 già incontrate:
    - Un distacco più breve continua lo stesso gesto, con la lente ferma dov'era; un contatto breve dopo l'illuminazione non cambia il tasto illuminato (tremore mentre si alza la mano).
    - Contano tutti i contatti della mano: il distacco vale quando non ce n'è più nessuno. Se si stacca quello seguito, si segue l'ultimo arrivato fra gli altri, che deve stabilizzarsi a sua volta.
    - Regolabile nella scheda tastiera (MANO FERMA, visibile solo con la lente accesa): 200 / 250 / 300 / **350** / 500 / 700 / 900 ms, col predefinito al centro. Lo stesso valore vale per contatto e distacco.
-   - Su ␣ e ⇄ si somma alla pressione prolungata, che si conta da quando il tasto si illumina. Con la lente accesa TIENI PREMUTO propone solo 1,2 / 1,6 / 2,0 s (predefinito 1,2, quindi 350 + 1200 ms), con una scelta separata: spegnendo la lente torna quella di prima.
+   - Su ␣ e ⇄ si somma alla pressione prolungata. Illuminato il tasto passa ancora **un secondo senza riempimento** (`LensHoldDelay`): vederlo subito disorientava, e intanto si può staccare con calma per un semplice tocco. Con la lente accesa TIENI PREMUTO propone solo 1,2 / 1,6 / 2,0 s (predefinito 1,2, quindi 350 + 1000 + 1200 ms dal contatto), con una scelta separata: spegnendo la lente torna quella di prima.
    - Nella fascia del 15% vicino a un bordo la griglia scorre (più veloce verso il bordo), a contatto stabile, senza mai lasciare vuoti.
    - Il bordo non serve più per annullare: la barra non si ingrandisce e al posto della lingua, di ⚙ e della ✕ di chiusura mostra un ✕; rilasciare lì non invia niente.
-   - L'ingrandimento non parte sui suggerimenti, sul tasto della lingua, su ␣ e ⇄ (pressione prolungata), ma il tempo di stabilità vale anche lì. Nella pagina touchpad non vale niente di tutto questo; ⚙ e ✕ della barra sono pulsanti a parte e partono al tocco.
+   - L'ingrandimento parte anche su ␣ e ⇄, ma non sulla barra (suggerimenti, tasto della lingua), dove però vale lo stesso il tempo di stabilità. Nella pagina touchpad non vale niente di tutto questo; ⚙ e ✕ della barra sono pulsanti a parte e partono al tocco.
    - Durante il gesto la tastiera non si ridisegna (es. cambio di finestra attiva): si perderebbe il tasto illuminato.
 9. **Limite noto: UIPI.** Un processo normale non può inviare input alle app avviate come amministratore, né salire sopra il menu Start e altre interfacce di sistema. La soluzione è `uiAccess=true` nel manifest, con l'eseguibile firmato e installato in Program Files: da affrontare nel passaggio dal prototipo all'app vera. Le schermate UAC e di login restano comunque irraggiungibili.
 
@@ -244,7 +244,7 @@ gruppo 4 | frase             | frase             | ABC
 - oltre 8 frasi in un gruppo l'ultimo posto diventa 1/2; oltre 4 gruppi la colonna 1 ne mostra 3 e la quarta casella cambia blocco;
 - ■ ferma la voce; ABC torna alle lettere (al posto di ⇄);
 - ✎ apre la finestra di modifica di gruppi e frasi sullo schermo delle applicazioni;
-- su ␣ la lente non parte (come su ⇄, per via della pressione prolungata).
+- con la lente accesa ␣ si ingrandisce come gli altri tasti e il riempimento comincia un secondo dopo che si è illuminato (come ⇄).
 
 **Modalità voce** (ABC con l'altoparlante nella pagina frasi): le lettere, con una **striscia del testo** sopra la barra (la barra diventa alta il doppio e i tasti si abbassano un po').
 
